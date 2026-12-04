@@ -1,0 +1,30 @@
+name: Compile LaTeX Report
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  build-latex:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup TeX Live
+        uses: teatimeguest/setup-texlive-action@v3
+        with:
+          packages: >-
+            scheme-full
+
+      - name: Compile PDF (pdfLaTeX, twice)
+        run: |
+          pdflatex -interaction=nonstopmode technicalReport.tex
+          pdflatex -interaction=nonstopmode technicalReport.tex
+
+      - name: Upload generated PDF
+        uses: actions/upload-artifact@v4
+        with:
+          name: technicalReport-pdf
+          path: technicalReport.pdf
+          retention-days: 7
