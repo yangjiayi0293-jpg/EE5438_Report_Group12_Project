@@ -1,0 +1,406 @@
+%=====================================================================
+% SECTION 4: Methods
+% Owner:        CHEUNG YuetLam (full chapter, 4.1--4.7)
+% Target:       6-6.5 pages
+% Subsections:  4.1 Pipeline overview | 4.2 Non-deep baselines |
+%               4.3 Lightweight deep models | 4.4 Temporal-only ablation |
+%               4.5 Static/vibration fusion | 4.6 Training objective |
+%               4.7 Complexity accounting
+%=====================================================================
+\section{Methods}
+\label{sec:methods}
+
+%---------------------------------------------------------------------
+\subsection{Pipeline Overview}
+\label{sec:pipeline}
+
+The pipeline has five stages (the stage diagram is reproduced in the
+source notebook). Stage one builds the benchmark: UCI-HAR recordings supply the
+background, the Section~\ref{sec:simulate} simulator injects five event
+classes, subjects are split 21/4/5 without overlap
+(Section~\ref{sec:split}), and the corruption operators give the eight
+evaluation conditions of Section~\ref{sec:res-robust}. Stage two fits a
+per-channel standardization on the training split and applies it unchanged
+to every clean and corrupted set. Stage three trains each deep candidate
+under Section~\ref{sec:objective} with AdamW, cosine annealing and early
+stopping on validation macro-F1, keeping the best checkpoint per
+architecture. Stage four is optional: the detector and gate of
+Section~\ref{sec:fusion}, evaluated in Section~\ref{sec:res-fusion}. Stage
+five measures serialized size, single-thread latency and INT8 variants
+(Sections~\ref{sec:res-deploy}, \ref{sec:res-int8}).
+
+All six decision rules --- two non-deep baselines and four deep models ---
+read the same $6\times128$ window from the same split files: 2.56~s at
+50~Hz, three accelerometer axes then three gyroscope axes, with corruption
+applied to the raw signal before scaling. The five learned rules share the
+training-split standardization; the threshold rule reads raw amplitudes,
+because its thresholds are expressed in those units. With window, splits and
+selection criterion fixed, and objective and schedule fixed for the learned
+rules, an accuracy difference is attributable to the decision rule rather
+than to the input pipeline. Each deep architecture is trained from seeds
+42, 3407 and 2026; the test split is read once, after checkpoint selection.
+The implementation is described in prose; no code listing appears in the
+main text.
+
+%---------------------------------------------------------------------
+\subsection{Non-deep Baselines}
+\label{sec:baselines}
+
+The two non-deep baselines represent engineering practice at its strongest
+reasonable setting: they receive the same windows and split files, and
+neither is tuned on the test split. The forest reads the standardized
+tensor; the threshold rule reads raw amplitudes.
+
+\subsubsection{Threshold Rule Set}
+\label{sec:threshold}
+
+The first baseline is a fixed cascade over five scalar descriptors. Two
+magnitude signals are formed, $|\mathbf{a}|$ (norm of the three
+accelerometer channels) and $|\mathbf{g}|$ (norm of the three gyroscope
+channels). The descriptors are the variance and peak-to-peak range of
+$|\mathbf{a}|$, the maximum of $|\mathbf{g}|$, and two band-energy ratios
+of $|\mathbf{a}|$ --- $r_{\text{low}}$ over 0.8--2.5~Hz and
+$r_{\text{shake}}$ over 3--7~Hz --- each divided by the total power of the
+mean-removed window. They match the discriminations the classes require:
+low-frequency oscillation, shaking-band oscillation, a short impulse, and a
+monotone change of the gravity projection.
+
+Rules apply in a fixed order. A window is tilt when its amplitude range
+exceeds one threshold while the peak angular rate stays below another;
+sudden overturning when the peak angular rate reaches that threshold; manual
+shaking when $r_{\text{shake}}$ reaches its threshold, tested after the
+first two so that an oscillating window is not kept as a tilt or an
+overturning; low-frequency vibration when $r_{\text{low}}$ and the amplitude
+variance both reach their thresholds, tested only on unclaimed windows.
+The remainder is static. The order follows the physics: the angular
+impulse is settled before amplitude tests, and the vibration test sees only
+the residual set.
+
+The thresholds are not hand-set. Each is drawn from the 0.35, 0.50, 0.65
+and 0.80 quantiles of its descriptor on the training split, giving
+$4^5=1{,}024$ tuples; the tuple with the highest validation macro-F1 is
+frozen, and the test split is not consulted. The deep models are selected by
+the same criterion, so Section~\ref{sec:res-clean} compares rules
+calibrated by one protocol.
+
+\subsubsection{Random Forest on Handcrafted Features}
+\label{sec:rf}
+
+The second baseline is a random forest over 60 handcrafted features, ten
+statistics on each of six standardized channels (Table~\ref{tab:features}).
+The statistics fall into three families: level (mean, median, minimum,
+maximum), dispersion (standard deviation, root mean square, inter-quartile
+range, peak-to-peak range) and first difference (mean and maximum absolute
+first difference). Level describes where the window sits, dispersion how
+much energy it carries, and first difference how fast that energy moves,
+which separates a slow tilt from a sustained vibration of comparable
+amplitude.
+
+\begin{table}[H]
+\caption{Handcrafted feature families for the random-forest baseline. Ten
+statistics are computed on each of the six standardized channels.}
+\centering
+\small
+\begin{tabu} to \textwidth {l l X}
+\toprule
+\emph{Family} & \emph{Statistics per channel} & \emph{What it captures} \\
+\midrule
+Level        & mean, median, minimum, maximum & where the window sits on the gravity projection \\
+Dispersion   & std, RMS, inter-quartile range, peak-to-peak range & how much energy the window carries \\
+First difference & mean and maximum absolute first difference & how fast the energy moves over time \\
+\bottomrule
+\end{tabu}
+\label{tab:features}
+\end{table}
+
+The forest uses one pre-specified configuration: 120 trees, maximum depth
+7, at least 12 samples per split and 6 per leaf, square-root feature
+sampling, bootstrap resampling and balanced class weights. It was fixed
+before the test split was read and was not searched on any split. The depth
+and leaf limits keep the forest from memorizing training windows, so the
+comparison remains one between representations rather than model sizes.
+
+The baseline is deliberately strong. It sees the same training data and
+standardization as the deep models, and its features were designed with
+knowledge of the five classes, whereas the deep models receive only the
+window and its spectrum. A deep model that merely approaches its clean
+accuracy is not yet an improvement; Sections~\ref{sec:res-clean} and
+\ref{sec:res-significance} report the three-seed comparison with a paired
+test.
+
+%---------------------------------------------------------------------
+\subsection{Lightweight Deep Models}
+\label{sec:architectures}
+
+Four deep architectures are compared, each a standard sequence encoder
+followed by a small classification head, each sized so that the serialized
+FP32 model fits in about 1.5~MiB and needs no accelerator at inference. All
+four consume the same window, end in a linear layer producing five logits,
+and include the shared spectral branch described next. The main axis of
+variation is the temporal encoder: a convolutional stack with pooling
+(Section~\ref{sec:arch-cnn}), a dilated stack without downsampling
+(Section~\ref{sec:arch-tcn}), both in parallel
+(Section~\ref{sec:arch-hybrid}), and patch attention
+(Section~\ref{sec:arch-transformer}).
+
+\subsubsection{Shared Spectral Branch}
+\label{sec:spectral}
+
+The spectral branch gives a classifier direct access to the frequency
+content a time-domain encoder would otherwise have to infer from its
+receptive field. For a window $x$ with the per-channel mean removed, the
+branch takes the magnitude of the real-valued FFT along time, compresses it
+logarithmically and maps it through a two-layer projection,
+\begin{equation}
+  \bm{z}_{\text{spec}} = \phi\!\left(\log\left(1 + \left|\mathcal{F}\{x\}\right|\right)\right),
+  \qquad \bm{z} = \left[\bm{z}_{\text{temp}} \,\|\, \bm{z}_{\text{spec}}\right],
+  \label{eq:spec}
+\end{equation}
+where $\bm{z}_{\text{temp}}$ is the temporal embedding, the bracket denotes
+concatenation, $\mathcal{F}$ the real-valued FFT and $\phi$ a two-layer map
+with GELU and dropout~0.1. The 128-sample window yields 65 non-negative
+bins per channel at 0.39~Hz resolution up to the 25~Hz Nyquist limit, so
+the flattened log-magnitude vector has 390 entries; $\phi$ maps 390 to 128
+and then to a model-specific width --- 32 for the 1D-CNN, hybrid and
+Transformer, 48 for the dilated TCN. Removing the mean matters: without it
+the zero-frequency bin dominates the vector and the branch would mostly
+re-encode the window mean.
+
+\subsubsection{1D-CNN with Spectral Fusion}
+\label{sec:arch-cnn}
+
+The first architecture is a two-stage residual convolutional encoder. Each
+stage applies two convolutions with batch normalization, GELU and dropout
+0.1, adds a $1\times1$ projection of its input as a residual, and halves
+the temporal resolution by max-pooling. The first stage maps six channels
+to 48 with kernel 7, the second maps 48 to 80 with kernel 5, and the two
+pooling layers reduce 128 samples to 32. The stack's receptive field is 29
+samples (0.58~s), so each output step summarizes roughly a quarter of the
+window and the remaining coverage comes from pooling over time.
+
+The temporal embedding is the concatenation of the mean and the maximum over
+the 32 remaining time steps, giving 160 values. Both statistics are kept:
+the mean summarizes the sustained level and separates a vibration from a
+static background, while the maximum responds to a short transient and
+separates an overturning from a tilt. Global average pooling alone would
+suppress exactly the transient that the overturning class consists of. The
+classifier concatenates the 160-value temporal embedding with the 32-value
+spectral embedding and applies a linear layer to 64 units, layer
+normalization, GELU, dropout 0.15 and a final linear layer to five logits.
+The model has 141{,}093 parameters and serializes to 0.55~MiB in FP32, the
+smallest of the four (Table~\ref{tab:arch}).
+
+\subsubsection{Dilated Temporal CNN with Spectral Fusion}
+\label{sec:arch-tcn}
+
+The second architecture keeps the temporal resolution and trades pooling
+for dilation. Four residual blocks with kernel 5 and dilations 1, 2, 4 and 8
+are stacked without downsampling, with widths of 48, 64, 80 and 80 channels
+and dropout rising from 0.08 to 0.12. Each block is two convolutions with
+batch normalization and GELU, a $1\times1$ residual projection and an outer
+GELU, as in the 1D-CNN; the difference is the dilation schedule, which grows
+the receptive field geometrically at a fixed sequence length of 128.
+
+The receptive field reaches about 121 of the 128 samples (2.42~s), because
+each block of two 5-tap convolutions at dilation $d$ adds $8d$ samples of
+context. Preserving resolution is the point: sudden overturning and manual
+shaking are defined by where the onset sits inside the window, and pooling
+would fold that position into its cell. This is the standard argument for
+dilated temporal convolutional networks~\cite{Bai2018}. The head has the
+same shape as in the 1D-CNN, with 48 spectral channels instead of 32: 208
+values into 96 units, layer normalization, GELU, dropout 0.18 and five
+logits. The model has 257{,}141 parameters and serializes to 1.01~MiB in
+FP32.
+
+\subsubsection{CNN--TCN Latent Hybrid}
+\label{sec:arch-hybrid}
+
+The third architecture runs the two encoders in parallel and fuses them after
+their temporal embeddings. The convolutional and dilated paths are
+instantiated without their own spectral branches and each produces a
+160-value embedding; the shared branch contributes 32 further values, and
+the resulting 352-value vector is classified by a 128-unit layer, layer
+normalization, GELU, dropout 0.20 and a five-way output. Fusing at the
+latent level keeps each path's normalization, pooling and receptive field
+intact: the convolutional path can specialize in onset shape while the
+dilated path covers the whole window. At 381{,}423 parameters and 1.50~MiB
+in FP32 this is the largest of the four models, about 2.7 times the
+1D-CNN.
+
+\subsubsection{Lightweight Transformer}
+\label{sec:arch-transformer}
+
+The fourth architecture replaces the convolutional encoder with
+attention~\cite{Vaswani2017} over a small number of patches. A strided
+convolution with kernel 7 and stride 2 maps six channels to a width of 96
+and reduces 128 samples to 64 tokens, so adjacent sample pairs are merged
+before attention. A learned positional embedding is added, and three
+encoder layers with eight heads, a 288-unit feed-forward block, GELU and
+dropout 0.15 follow, each sub-layer followed by a residual connection and
+layer normalization. The 64 token embeddings are averaged, concatenated
+with the 32 spectral values and classified by a 64-unit layer with dropout
+0.15 and a five-way output.
+
+Patch embedding is what keeps the architecture affordable. Attention costs
+$O(T^2d)$ in the token count $T$, so tokenizing the 128 samples
+individually would quadruple the attention work for no extra information;
+merging pairs holds $T$ at 64 and the model at 352{,}965 parameters,
+1.36~MiB in FP32. Mean pooling over tokens replaces the explicit pooling
+readout of the convolutional models: attention has already mixed the
+sequence, so the pooled vector summarizes the whole window.
+
+\begin{table}[H]
+\caption{Architecture summary: distinctive design, parameter count and
+serialized FP32 size in mebibytes ($1~\text{MiB}=2^{20}$ bytes). Sizes are
+the on-disk state dictionary for the deep models and the serialized joblib
+object for the forest.}
+\centering
+\small
+\begin{tabu} to \textwidth {l X c c}
+\toprule
+\emph{Model} & \emph{Distinctive design} & \emph{Params} & \emph{FP32 size} \\
+\midrule
+1D-CNN       & two-stage residual conv + spectral branch & 141{,}093 & 0.55~MiB \\
+Dilated TCN  & residual dilated blocks, no downsampling + spectral branch & 257{,}141 & 1.01~MiB \\
+CNN--TCN hybrid & parallel local/dilated latent fusion & 381{,}423 & 1.50~MiB \\
+Transformer  & patch embedding + pre-norm encoder & 352{,}965 & 1.36~MiB \\
+Random forest & 60 features, ensemble of 120 trees & -- & 1.28~MB \\
+\bottomrule
+\end{tabu}
+\label{tab:arch}
+\end{table}
+
+%---------------------------------------------------------------------
+\subsection{Temporal-Only Ablation}
+\label{sec:ablation}
+
+The spectral branch is justified above by an argument, and an argument is
+not evidence; the ablation removes it. Two builds instantiate the 1D-CNN and
+the dilated TCN with the branch deleted --- projection, concatenation and the
+widened classifier input all disappear --- while seeds, split files,
+augmentation, objective, optimizer, schedule, patience and selection rule
+are held fixed. The only differences are the branch and the classifier
+input width, which falls from 192 to 160 for the 1D-CNN and from 208 to 160
+for the TCN.
+
+The parameter effect is exact: the 1D-CNN falls from 141{,}093 to
+84{,}869 parameters ($-56{,}224$, $-39.9\%$) and the TCN from 257{,}141 to
+196{,}293 ($-60{,}848$, $-23.7\%$). Most of the difference is the branch's
+$390\to128$ projection at about 50{,}000 parameters; the remainder is the
+extra input width of the head. The design carries one limitation: the
+ablation removes capacity together with frequency information, so a
+difference between builds cannot be attributed to frequency alone; it
+answers whether the branch earns its cost inside the shipped design, not
+whether frequency content is inherently useful. The hybrid and
+Transformer keep the branch throughout, so the ablation pair is the 1D-CNN
+and the TCN, the two single-path temporal encoders.
+
+%---------------------------------------------------------------------
+\subsection{Static/Vibration Fusion}
+\label{sec:fusion}
+
+Section~\ref{sec:res-clean} evaluates five-way accuracy on a balanced test
+set, but the decision an alarm system makes is binary: is this window a
+low-frequency vibration event that should raise an alarm, or not. A balanced
+five-way test represents vibration at 20\% of windows, roughly seven times
+its assumed 3\% share in a monitoring stream, so a five-way accuracy that
+hides false alarms is not the operating metric. The fusion stage makes that
+metric observable.
+
+The stage has two components. The first is a binary detector over the
+vibration-versus-rest partition, built on seven features per channel: mean,
+standard deviation, peak-to-peak range, maximum absolute deviation from the
+mean, dominant frequency, the 0.8--2.5~Hz power ratio and the 3--7~Hz power
+ratio, all computed on a Hann-windowed periodogram of the mean-removed
+signal. A random forest with 300 trees, maximum depth 12, a minimum of four
+samples per leaf and balanced class weights consumes the 42 features. Its
+training set is not the clean split: every training window is presented in
+five conditions --- clean, low and medium Gaussian noise, bias drift and
+sample dropout --- and labelled only by whether it is a vibration event, so
+the detector sees degraded representatives of both classes.
+
+The second component is a probability gate. For five-class probabilities
+$p_k(x)$ and binary probability $p_{\text{bin}}(x)$, fusion is applied only
+when the static state or the vibration class appears among the two most
+probable classes, and redistributes the mass those two already hold. The
+The two probability vectors are combined by the gated rule
+\begin{equation}
+  \hat{p}(x) =
+  \begin{cases}
+    \beta\,\hat{p}_{\text{bin}}(x) + (1-\beta)\,\hat{p}_5(x), & \hat{p}_{\text{bin}}(x) \ge \tau,\\
+    \hat{p}_5(x), & \text{otherwise},
+  \end{cases}
+  \label{eq:fusion}
+\end{equation}
+with fusion coefficient $\beta$ and threshold $\tau$ selected per model on
+the validation split over a grid of $\beta\in[0.35,0.85]$ in steps of 0.05
+and $\tau\in[0.25,0.75]$ in steps of 0.025. The objective is ordered:
+feasibility first --- at most 10 false alarms per 1{,}000 non-vibration
+validation windows --- then vibration recall, then macro-F1, then fewer
+false alarms, then a lower threshold. The test split is not consulted.
+Evaluation reweights the test confusion matrix to a monitoring stream ---
+80\% static, 7\% tilt, 3\% overturning, 7\% shaking, 3\% vibration --- and
+reports vibration precision, vibration recall and false alarms per 1{,}000
+non-vibration windows. Raw and fused predictions are kept separately for
+Section~\ref{sec:res-fusion}, and a two-stage system that misses the alarm
+requirement is reported as a negative result rather than re-tuned.
+
+%---------------------------------------------------------------------
+\subsection{Training Objective}
+\label{sec:objective}
+
+All deep models, including the two ablation builds, share one objective:
+class-weighted cross entropy with label smoothing,
+\begin{equation}
+  \mathcal{L}(\theta) =
+  -\frac{1}{N}\sum_{i=1}^{N}\sum_{k=0}^{K-1}
+  \alpha_k \left[(1-\varepsilon)\,\mathbb{1}[y_i=k]
+  + \frac{\varepsilon}{K}\right]\log \hat{p}_k(x_i;\theta),
+  \label{eq:loss}
+\end{equation}
+where $K=5$, $\alpha_k$ the class weight, $\varepsilon$ the smoothing
+factor, $\hat{p}_k(x_i;\theta)$ the softmax probability of class $k$, and
+the bold 1 the indicator function. The vibration class carries
+$\alpha_4=1.30$ and every other class 1.0, except in the Transformer, which
+uses 1.10; $\varepsilon=0.02$ throughout. The extra weight on the
+vibration class has two reasons: its errors are the ones the alarm analysis
+of Section~\ref{sec:fusion} prices, and the principal test band of
+Section~\ref{sec:freq} lies outside the training band, so the class is both
+the one the downstream task cares about most and the one whose test
+distribution is least like its training distribution. The weight is fixed
+before evaluation and identical across seeds, so it cannot be read as a
+per-run adjustment.
+
+Optimization uses AdamW with decoupled weight decay $2\times10^{-4}$, a base
+learning rate of $8\times10^{-4}$ halved for the Transformer, cosine
+annealing over the 90-epoch budget, batch size 64 and gradient clipping at a
+global norm of 5.0. Checkpoint selection is by validation macro-F1, with
+validation accuracy and then loss as tie-breakers, and the best state is
+restored before the test split is touched; early stopping uses patience 15,
+doubled for the Transformer.
+
+%---------------------------------------------------------------------
+\subsection{Complexity Accounting}
+\label{sec:complexity}
+
+Three cost measures are reported, each defined so that
+Section~\ref{sec:res-deploy} reads as a measurement rather than a claim.
+The parameter count is the number of learnable scalars. The serialized size
+is the number of bytes a model occupies on disk --- the state dictionary for
+a deep model, the joblib object for the forest --- in mebibytes, the number
+that matters for a firmware image. It is reported alongside parameters
+because the two need not agree: batch-normalization buffers and the forest's
+stored trees contribute bytes without contributing learnable scalars.
+
+Latency is the wall-clock time for one prediction on one window on a single
+CPU thread, reported as the mean and 95th percentile of 150 timed runs after
+30 discarded warm-ups, with batch size one and standardization inside the
+timed path. The percentile matters because the mean is not the budget: a
+50~Hz stream allows 20~ms per window, and a model whose mean is comfortable
+while its tail is not would fail at the cadence it is meant for. The same
+protocol applies to every object in the cost table; the forest is timed end
+to end, including feature extraction, because that cost belongs to the
+baseline. The two-stage fusion system is timed as a system, with
+pair-feature extraction, the binary forest and the fusion arithmetic inside
+the timed path. The INT8 variants of Section~\ref{sec:res-int8} use the same
+three definitions, with size taken from the quantized state dictionary.

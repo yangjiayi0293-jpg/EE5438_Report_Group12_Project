@@ -1,0 +1,148 @@
+%=====================================================================
+% SECTION 5: Experimental Setup
+% Owner:        YAO Liyun
+% Target:       2.5-3 pages
+% Subsections:  5.1 Hardware and software | 5.2 Training configuration |
+%               5.3 Statistical protocol | 5.4 Deployment protocol |
+%               5.5 Quantization protocol | 5.6 Reproducibility
+%=====================================================================
+\section{Experimental Setup}
+\label{sec:setup}
+
+%---------------------------------------------------------------------
+\subsection{Hardware and Software}
+% 0.3 page. One short paragraph + Table 12 (environment).
+
+All experiments were run in a single Python environment on CPU, with the
+number of intra-op threads pinned to one for the latency measurements so
+that timings are reproducible.
+
+% Table 12: environment. Fill exact versions from the notebook header.
+
+\begin{table}[H]
+\caption{Software environment.}
+\centering
+\small
+\begin{tabu} to \textwidth {l l}
+\toprule
+\emph{Component} & \emph{Version / setting} \\
+\midrule
+Python        & 3.13 \\
+PyTorch       & 2.x (CPU build) \\
+scikit-learn  & bundled in the final notebook environment \\
+NumPy / SciPy & bundled in the final notebook environment \\
+Inference device & CPU, \texttt{torch.set\_num\_threads(1)} \\
+Random seeds  & 42, 3407, 2026 \\
+\bottomrule
+\end{tabu}
+\label{tab:env}
+\end{table}
+
+%---------------------------------------------------------------------
+\subsection{Training Configuration}
+% 0.5 page. Reproduce the hyper-parameters in Table 13. These must match
+% the notebook Config dataclass exactly.
+
+The training configuration is shared across the four deep models except for
+the two documented deviations: the Transformer uses a smaller learning rate
+and a longer early-stopping patience, and a smaller vibration-class weight.
+
+% Table 13: hyper-parameters. Values from the Config dataclass.
+
+\begin{table}[H]
+\caption{Training hyper-parameters.}
+\centering
+\small
+\begin{tabu} to \textwidth {l c X}
+\toprule
+\emph{Hyper-parameter} & \emph{Value} & \emph{Note} \\
+\midrule
+Batch size              & 64         & same for all models \\
+Epochs (maximum)        & 90         & early stopping applies \\
+Optimizer               & AdamW      & decoupled weight decay $2\times10^{-4}$ \\
+Learning rate           & $8\times10^{-4}$ & Transformer: $4\times10^{-4}$ \\
+Schedule                & cosine annealing & warm restarts disabled \\
+Label smoothing         & 0.02       & see Eq.~\ref{eq:loss} \\
+Vibration class weight  & 1.30       & Transformer: 1.10 \\
+Gradient clipping       & 5.0        & global norm \\
+Early-stopping patience & 15 epochs  & Transformer: 30 \\
+Model selection metric  & validation macro-F1 & test untouched \\
+Seeds                   & 42, 3407, 2026 & identical splits per seed \\
+\bottomrule
+\end{tabu}
+\label{tab:hyper}
+\end{table}
+
+%---------------------------------------------------------------------
+\subsection{Statistical Protocol}
+\label{sec:stat}
+% 0.6 page. Three parts:
+%  (a) three-seed repetition, report mean +- std;
+%  (b) bootstrap confidence interval on the test set (1000 resamples,
+%      percentile 2.5/97.5);
+%  (c) McNemar test with Holm correction for the pairwise comparison
+%      against the random forest.
+% State the limitation explicitly: the test was applied on the clean
+% condition only, so robustness differences are descriptive.
+
+Every deep model is trained three times with identical splits and different
+seeds, and the mean and standard deviation are reported so that a
+difference smaller than the seed variation is not read as an improvement.
+For the test set, 95\% confidence intervals are obtained by bootstrap
+resampling with 1000 replicates and the percentile method. For the
+headline comparison against the random forest, a McNemar test is applied
+to the paired correctness vectors, with Holm correction across models.
+
+% Equation: McNemar statistic
+\begin{equation}
+  \chi^2 = \frac{\left(|b - c| - 1\right)^2}{b + c},
+  \label{eq:mcnemar}
+\end{equation}
+where $b$ and $c$ are the counts of windows classified correctly by exactly
+one of the two models. The continuity-corrected form is used because the
+discordant counts are small relative to the test size.
+
+% Important limitation paragraph — keep it, it is a grading point.
+The test is applied to the clean condition only. The corrupted and
+frequency-shifted comparisons are reported descriptively, with bootstrap
+intervals where useful, because a paired test over three seeds with a
+shifted test distribution would not support a stronger claim.
+
+%---------------------------------------------------------------------
+\subsection{Deployment Protocol}
+\label{sec:deployproto}
+% 0.5 page. Define the measurement: single window, batch 1, 30 warm-up runs,
+% 150 timed runs, mean and p95; report size from the state dict on disk.
+% Mention that the fusion pipeline is measured as a two-stage system.
+
+Latency is measured per window in batch-one mode on a single CPU thread:
+30 warm-up iterations are discarded, 150 iterations are timed, and both the
+mean and the 95th percentile are reported. Serialized size is the size of
+the saved state dictionary, which is what a firmware image stores. The
+fusion pipeline is measured as a complete two-stage system, since the
+detector must run on every window and the classifier only on the gated ones.
+
+%---------------------------------------------------------------------
+\subsection{Quantization Protocol}
+\label{sec:quantproto}
+% 0.5 page. Post-training static quantization: observers calibrated on the
+% training split, per-channel weights, INT8 for both weights and activations.
+% State that no fine-tuning was performed, which is why accuracy loss is
+% reported rather than assumed away.
+
+INT8 deployment uses post-training static quantization: activation
+observers are calibrated on the training split, weights are quantized
+per output channel, and both weights and activations are stored in 8 bits.
+No quantized fine-tuning is performed, so the reported accuracy and latency
+changes are the honest cost of quantization rather than an optimized
+result~\cite{Jacob2018,Daghero2022}.
+
+%---------------------------------------------------------------------
+\subsection{Reproducibility}
+% 0.3 page. Seed control, deterministic split files, single command
+% entry point. Point to Appendix C for the manifest.
+
+Splits are generated deterministically from fixed seeds and serialized, so
+every model and every corruption condition reads exactly the same arrays.
+The full manifest, together with the commands needed to regenerate each
+table and figure, is given in Appendix~\ref{app:repro}.

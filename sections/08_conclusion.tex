@@ -1,0 +1,49 @@
+%=====================================================================
+% SECTION 8: Conclusion and Future Work
+% Owner:        YANG Jiayi
+% Target:       1-1.3 pages
+%=====================================================================
+\section{Conclusion and Future Work}
+\label{sec:conclusion}
+
+%---------------------------------------------------------------------
+\subsection{Conclusion}
+% 0.6 page. Three paragraphs: what was built, what was measured, and the
+% single sentence that answers each of the three questions from
+% Section 1.3. No new claims beyond Section 6-7.
+
+This report built a five-class low-cost IMU event-classification benchmark
+and compared two non-deep baselines against four lightweight deep
+architectures under one protocol: identical windows, subject-disjoint
+splits, training-only standardization, validation-only model selection,
+three seeds, and CPU deployment measurement with INT8 quantization.
+
+The three questions posed in Section~\ref{sec:problem} receive direct
+answers. On clean data, the deep models match but do not beat the tuned
+random forest; the 1D-CNN is the only one whose difference is not
+statistically significant. Under additive and composite sensor corruption,
+the ordering reverses and the deep models retain most of their accuracy
+while the baseline loses most of its. In cost, the 1D-CNN is roughly half a
+megabyte and under two milliseconds per window, and INT8 reduces size
+threefold with a measured latency penalty rather than a gain on this CPU
+backend.
+
+The overall verdict is therefore conditional rather than absolute:
+lightweight deep models are preferable when the deployment must tolerate
+additive sensor degradation, and the handcrafted-feature baseline is
+preferable when the corruption is geometric or masking and the compute
+budget is generous. Neither statement would have been defensible without
+the equal-protocol comparison, which is the deliverable of a type-2 project.
+
+%---------------------------------------------------------------------
+\subsection{Future Work}
+% 0.4 page. Four concrete directions, each tied to one limitation in 7.5.
+
+Four extensions follow directly from the limitations. Replacing the injected
+events with recorded ones would remove the semi-synthetic assumption.
+Adding a segmentation stage would turn window classification into streaming
+detection. Extending the paired test to the corrupted conditions, with more
+seeds, would give the robustness claim the same statistical standing as the
+clean one. Finally, measuring on a microcontroller with a fused integer
+kernel would show whether the INT8 latency penalty observed here is a
+backend artefact or an intrinsic cost.

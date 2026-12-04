@@ -1,0 +1,159 @@
+%----------------------------------------
+% Page geometry (mirrors the course template)
+\addtolength{\hoffset}{-0.75in}
+\addtolength{\voffset}{-0.75in}
+\setlength{\textwidth}{7in}
+\setlength{\textheight}{8.25in}
+\setlength{\headheight}{0.6in}
+\setlength{\headsep}{0.2in}
+\setlength{\footskip}{40pt}
+\setlength{\fboxsep}{12pt}
+\setlength{\parskip}{3pt}
+
+% Access to the total page count
+\usepackage{lastpage}
+% Right-side justification
+\usepackage{ragged2e}
+
+%----------------------------------------
+% Title block
+\newcommand{\makeCustomTitle}
+{
+\begin{center}
+\includegraphics[width=2.5in]{figures/logo_cityu.png}\\[20pt]
+\LARGE{\textbf{\reportTitle{}}}
+\\[6pt]
+\normalsize{\reportAuthors{}}
+\\[3pt]
+\normalsize{\reportCourse{}}
+\\
+\reportDate{}
+\end{center}
+\begin{flushright}
+\footnotesize{
+\begin{tabu}{ccX}
+\toprule
+\emph{Version} & \emph{Date} & \emph{Comments} \\
+\midrule
+\reportVersions{} \\
+\bottomrule
+\end{tabu}
+}
+\end{flushright}
+}
+
+%----------------------------------------
+% Section heading font
+\usepackage{sectsty}
+\allsectionsfont{\textsf\bfseries}
+
+%----------------------------------------
+% Caption style
+\usepackage[font=small, labelfont=bf, skip=5pt]{caption}
+
+%----------------------------------------
+% Header / footer
+\usepackage{fancyhdr}
+
+% Title page style. Logos are optional: they are inserted only when the
+% image files exist, so the project compiles without them.
+\fancypagestyle{titlePage}{%
+\fancyhf{}%
+\fancyhead[L]{\IfFileExists{UL_N}{\includegraphics[height=0.45in]{UL_N}}{}}
+\fancyhead[C]{\raisebox{0.2in}{\textsc{Technical Report}}}
+\fancyhead[R]{\IfFileExists{norlab_logo_acronym_dark}{\includegraphics[height=0.45in]{norlab_logo_acronym_dark}}{}}
+\fancyfoot[C]{\thepage/\pageref*{LastPage}}
+\renewcommand{\headrulewidth}{0.1pt}
+\renewcommand{\footrulewidth}{0.2pt}
+}
+
+% Inner page style
+\fancypagestyle{plain}{%
+\fancyhf{}
+\fancyhead[L]{\small\itshape\reportShortTitle{}}
+\fancyfoot[C]{\thepage/\pageref*{LastPage}}
+\renewcommand{\headrulewidth}{0.1pt}
+\renewcommand{\footrulewidth}{0.2pt}
+}
+\pagestyle{plain}
+
+%----------------------------------------
+% Author metadata (used for PDF properties only)
+\author{\reportAuthors{} \\ \reportCourse{}}
+
+%----------------------------------------
+% PDF metadata setup
+\hypersetup{%
+    pdftitle={\reportTitle},
+    pdfauthor={\@author},
+    pdfkeywords={IMU, time-series classification, lightweight deep learning,
+        CNN, TCN, Transformer, noise robustness, INT8 quantization, edge deployment},
+    pdfsubject={EE5438 Applied Deep Learning group project},
+}
+
+%----------------------------------------
+% Code listing style (Appendix B and inline excerpts)
+\definecolor{codebg}{RGB}{247,247,249}
+\definecolor{codecomment}{RGB}{106,153,85}
+\definecolor{codekeyword}{RGB}{0,92,197}
+\definecolor{codestring}{RGB}{163,21,21}
+
+\lstdefinestyle{pycodebody}{
+    language=Python,
+    basicstyle=\ttfamily\scriptsize,
+    keywordstyle=\color{codekeyword}\bfseries,
+    commentstyle=\color{codecomment}\itshape,
+    stringstyle=\color{codestring},
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    numbersep=6pt,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{gray!50},
+    breaklines=true,
+    postbreak=\mbox{\textcolor{gray}{$\hookrightarrow$}\space},
+    columns=fullflexible,
+    keepspaces=true,
+    showstringspaces=false,
+    tabsize=4,
+    captionpos=b,
+    xleftmargin=10pt,
+    framexleftmargin=10pt,
+}
+
+\lstdefinestyle{pycode}{
+    language=Python,
+    basicstyle=\ttfamily\tiny,
+    keywordstyle=\color{codekeyword}\bfseries,
+    commentstyle=\color{codecomment}\itshape,
+    stringstyle=\color{codestring},
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    numbersep=6pt,
+    backgroundcolor=\color{codebg},
+    frame=single,
+    rulecolor=\color{gray!50},
+    breaklines=true,
+    breakatwhitespace=false,
+    postbreak=\mbox{\textcolor{gray}{$\hookrightarrow$}\space},
+    columns=fullflexible,
+    keepspaces=true,
+    showstringspaces=false,
+    tabsize=4,
+    captionpos=b,
+    xleftmargin=12pt,
+    framexleftmargin=12pt,
+}
+\lstset{style=pycode}
+
+% Convenience macro for trimmed inline listings:
+%   \codesnippet{label}{caption}{file}{firstline}{lastline}
+\newcommand{\codesnippet}[5]{%
+\lstinputlisting[style=pycodebody,caption={#2},label={#1},firstline=#4,lastline=#5]{#3}}
+
+% Placeholder frame used until a real figure file is produced.
+% Replace \figureplaceholder{...} with \includegraphics{figures/<file>.pdf}
+% and delete the placeholder text.
+\newcommand{\figureplaceholder}[1]{%
+\fbox{\parbox[c][4.6cm][c]{0.92\textwidth}{\centering\small
+\textcolor{gray}{#1}}}}

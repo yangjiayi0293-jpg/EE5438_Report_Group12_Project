@@ -1,0 +1,211 @@
+%=====================================================================
+% SECTION 1: Introduction
+% Owner:        YANG Jiayi
+% Target:       3.5-4 pages
+% Subsections:  1.1 Background | 1.2 Related Work | 1.3 Problem Statement
+%               1.4 Objectives and Scope | 1.5 Contributions | 1.6 Organization
+% NOTE: the project belongs to project type 2, "Beat the Classics -
+% implement a DL method and compare to a non-DL baseline". Originality and
+% beating the state of the art are NOT graded; comparison quality is.
+%=====================================================================
+\section{Introduction}
+\label{sec:intro}
+
+%---------------------------------------------------------------------
+\subsection{Background}
+\label{sec:background}
+% 1 page. Write 4 paragraphs in this order:
+%  (a) why low-cost IMU monitoring matters (condition monitoring, wearable
+%      safety, logistics shock logging); argue with cost and privacy:
+%      no camera, no infrastructure, low power.
+%  (b) why the interesting information is event-level, not raw-stream level:
+%      a single gravity reading cannot distinguish tilt from translation,
+%      so the axis must be the *window* rather than the sample.
+%  (c) why deep learning is attractive for such windows: no hand-designed
+%      feature engineering, shared temporal+spectral representation.
+%  (d) why the hard part is *not* accuracy alone: labels are scarce, the
+%      sensor is noisy and biased, the deployment target is a
+%      microcontroller-class CPU, so robustness and cost are first-class
+%      constraints.
+% Insert Figure 1 (system overview) at the end of this subsection.
+
+Low-cost six-axis inertial measurement units have become the default
+sensing modality for equipment condition monitoring, wearable safety
+monitoring, and shock logging during transport. Compared with camera-based
+solutions they require no infrastructure, consume little power, and do not
+raise the privacy concerns associated with continuous imaging. On a
+construction site, a logistics pallet, or a personal fall-detection device,
+a single IMU can report orientation, angular rate and linear acceleration
+at tens to hundreds of hertz for a marginal hardware cost~\cite{Liu2024,Demrozi2020}.
+
+Raw inertial signals on their own are difficult to interpret. Gravity
+measured along a single axis cannot separate a genuine tilt from a
+translation with an identical projection, and a short impact produces a
+signature that is close, in instantaneous amplitude, to a brief manual
+shake. The information that matters for a monitoring decision therefore
+lives at the level of a temporal window, in the joint evolution of the six
+channels, rather than in an individual sample.
+
+Deep learning is attractive for exactly this window-level view. A
+convolutional or recurrent model learns a shared representation that
+couples the time domain (onset, decay, periodicity) with the frequency
+domain (dominant vibration frequency, spectral spread), which is laborious
+to encode by hand for every new mounting configuration. Lightweight
+architectures, in particular, keep the receptive field large while keeping
+the parameter count small enough for embedded inference.
+
+The difficulty, however, is not clean-condition accuracy alone. Labelled
+event data are scarce, the sensor itself contributes noise, bias drift and
+packet loss, and the deployment target is a CPU with a strict latency
+budget. A report that only compares test accuracy on a clean split would
+therefore answer the least interesting part of the question, especially
+since fault-diagnosis studies already report that strong sensor noise is the
+regime in which handcrafted pipelines degrade first~\cite{Wang2026}.
+
+\noindent The system overview --- six-channel window construction, the five target
+classes, and the four evaluation axes (clean, corrupted, frequency-shifted,
+deployment) --- is reproduced in the source notebook and summarized in
+Section~\ref{sec:pipeline}.
+
+%---------------------------------------------------------------------
+\subsection{Related Work}
+\label{sec:related}
+% 0.8 page. Three short paragraphs; cite 8-12 references in total over the
+% whole report (see references.bib).
+%  (a) Threshold and rule-based activity recognition: cheap and
+%      interpretable, but brittle because thresholds are mounting- and
+%      subject-specific.
+%  (b) Classical ML on handcrafted features (SVM, random forest, HMM) on
+%      inertial data: strong on clean data, feature set must be redesigned
+%      for each new task.
+%  (c) Deep models for IMU/HAR: CNN, TCN, Transformer; report their known
+%      weaknesses: parameter count, latency, sensitivity to distribution
+%      shift.
+%  (d) Robustness and efficiency literature: corruption benchmarks,
+%      quantization, knowledge distillation. Position the project as a
+%      controlled comparison rather than a new architecture.
+
+Threshold-based detectors remain the industrial default because they are
+interpretable and require no training data~\cite{Sun2020}. Their weakness is well
+documented: a threshold tuned on one mounting position or one subject
+degrades quickly once the device is re-oriented or the payload changes.
+
+Classical pipelines replace the threshold with a classifier over
+handcrafted statistics, typically mean, variance, energy, spectral entropy
+and correlation between axes. Random forests and support vector machines on
+such features are strong on clean, in-distribution data, and remain
+competitive baselines in the literature~\cite{Zhang2023}. Their limitation is that the
+feature set must be re-engineered whenever the sensing task changes.
+
+Deep architectures remove that engineering step. Convolutional networks
+over inertial windows, temporal convolutional networks with dilated
+receptive fields, and Transformer encoders have all been applied to human
+activity recognition and to machine condition monitoring~\cite{Demrozi2020,Li2024,Bai2018}.
+The recurring costs reported in that literature are parameter count and
+inference latency, together with a sensitivity to distribution shift that
+is rarely quantified for inertial data.
+
+Robustness and efficiency have been studied mostly in computer vision,
+where corruption benchmarks and post-training quantization are standard
+practice~\cite{Jacob2018}, and microcontroller-class activity recognition
+has been demonstrated with quantized and adaptive networks~\cite{Daghero2022}. Transferring those protocols to inertial time series is the
+practical gap this project addresses: not a new architecture, but a
+controlled comparison of a deep pipeline against a non-deep baseline under
+identical data, identical splits and identical deployment measurement.
+
+%---------------------------------------------------------------------
+\subsection{Problem Statement}
+\label{sec:problem}
+% 0.6 page. Define the task formally here (one equation), then state the
+% three questions the report must answer. Equation numbering continues in
+% Section 2, so use a plain inline definition here and the formal version
+% in Section 2.1.
+% Q1 accuracy: can a lightweight DL model match a tuned non-DL baseline on
+%    clean data?
+% Q2 robustness: does it hold that advantage when the sensor is corrupted?
+% Q3 cost: what is the price in parameters, latency and memory, and does
+%    INT8 quantization preserve the behaviour?
+
+We treat the problem as window-level multi-class classification. Each
+input is a fixed-length window of six channels, and the label is one of
+five physical states. Two constraints are attached to the definition: the
+classifier must run on a CPU core within a few milliseconds, and the
+comparison must be made at equal data and equal protocol, so that any
+observed difference is attributable to the model class rather than to the
+experimental setup.
+
+This framing yields three questions that structure the rest of the report.
+First, on clean data, can a lightweight deep model match a tuned non-deep
+baseline rather than merely approach it? Second, when the sensor
+degrades through noise, bias drift, rotation or packet loss, which model
+family retains its decision quality? Third, what does the better model cost
+in parameters, memory and latency, and does 8-bit quantization preserve
+behaviour closely enough for embedded use?
+
+%---------------------------------------------------------------------
+\subsection{Objectives and Scope}
+\label{sec:objectives}
+% 0.5 page. Use a bulleted list of 4 objectives and a short scope paragraph.
+% Scope must state explicitly: semi-synthetic benchmark, five classes,
+% window-level classification only, no real deployment on hardware, no
+% continuous streaming segmentation.
+
+The objectives are:
+\begin{itemize}
+  \item to build a reproducible five-class benchmark with controlled
+        background activity and controlled vibration-frequency regimes;
+  \item to implement two non-deep baselines and four lightweight deep
+        architectures under one training protocol;
+  \item to quantify degradation under eight sensor-corruption conditions
+        and under a frequency shift between training and test;
+  \item to measure CPU inference cost and the effect of INT8
+        post-training quantization.
+\end{itemize}
+
+The scope is deliberately bounded. Events are generated on a
+semi-synthetic benchmark whose background activity comes from a public
+human-activity dataset; the classifier operates on pre-segmented windows
+and does not perform streaming event detection; and deployment is measured
+as CPU micro-benchmarks rather than on physical embedded hardware.
+
+%---------------------------------------------------------------------
+\subsection{Contributions}
+\label{sec:contributions}
+% 0.5 page. Four bullets, each tied to a section and a table/figure.
+% Keep the wording factual; avoid "novel" and "state of the art" unless the
+% claim is actually supported (it is not, for this project type).
+
+The report makes four contributions:
+\begin{itemize}
+  \item a reproducible event-generation and corruption protocol
+        (Sections~\ref{sec:dataset}, Appendix~\ref{app:code}) that keeps
+        background activity balanced and restricts the vibration band per
+        split;
+  \item a like-for-like comparison of two non-deep baselines and four
+        lightweight deep models at equal data, splits and training budget
+        (Sections~\ref{sec:methods} and~\ref{sec:results});
+  \item a robustness and frequency-generalization analysis that separates
+        the clean-data regime from the corrupted one
+        (Section~\ref{sec:res-robust});
+  \item a deployment profile covering parameter count, serialized size,
+        CPU latency and INT8 quantization behaviour
+        (Section~\ref{sec:res-deploy}).
+\end{itemize}
+
+%---------------------------------------------------------------------
+\subsection{Organization}
+\label{sec:organization}
+% 4 sentences, one per part of the report. Keep it strictly descriptive.
+
+Section~\ref{sec:definitions} fixes notation, the class definitions and the
+metric definitions. Section~\ref{sec:dataset} describes the data
+generation, the partitioning and the corruption model.
+Section~\ref{sec:methods} presents the baselines, the four architectures,
+the fusion rule and the training objective, and
+Section~\ref{sec:setup} documents the experimental protocol.
+Section~\ref{sec:results} reports clean, corrupted, frequency-shifted,
+fusion, deployment and quantization results with significance tests, and
+Section~\ref{sec:discussion} interprets them. Appendix~\ref{app:contrib}
+records individual contributions, Appendix~\ref{app:code} lists the
+implementation, and Appendix~\ref{app:repro} gives the reproducibility
+manifest.

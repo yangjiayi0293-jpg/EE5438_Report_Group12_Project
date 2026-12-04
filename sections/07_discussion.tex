@@ -1,0 +1,131 @@
+%=====================================================================
+% SECTION 7: Discussion
+% Owner:        YANG Jiayi
+% Target:       2.5-3 pages
+% Subsections:  7.1 What the comparison establishes | 7.2 Reading against
+%               project type 2 | 7.3 Why the baseline collapses |
+%               7.4 Deployment implications | 7.5 Limitations |
+%               7.6 Threats to validity
+%=====================================================================
+\section{Discussion}
+\label{sec:discussion}
+
+%---------------------------------------------------------------------
+\subsection{What the Comparison Establishes}
+% 0.8 page. Four findings, each one sentence plus support. Do not restate
+% tables; interpret them.
+
+Four findings summarize the experiment. First, on clean data a tuned
+non-deep baseline is not beaten by any of the four lightweight deep models;
+parity, not superiority, is the correct description, and the paired test
+supports it. Second, the ordering reverses under additive and composite
+sensor corruption, where the baseline loses most of its accuracy and the
+deep models lose a few points. Third, the reversal is condition-specific:
+axis rotation and sample dropout leave the baseline competitive, so "deep
+models are robust" is too coarse a statement. Fourth, the spectral branch
+is the design choice that requires evidence, and the ablation is the
+instrument for that evidence.
+
+%---------------------------------------------------------------------
+\subsection{Reading against Project Type 2}
+% 0.6 page. This paragraph exists because the course grades project type 2
+% ("Beat the Classics") on the quality of the comparison, not on
+% state-of-the-art novelty. Make the argument explicit: where do we beat
+% the classic baseline, where do we not, and what does that mean for the
+% claim.
+
+The project was registered as type~2, "implement a deep-learning method and
+compare it to a non-deep baseline", so the deliverable is the comparison
+itself: equal data, equal splits, equal selection protocol, and a stated
+verdict per regime. This report therefore claims a win only in the regime
+where the measurement supports it, namely additive and composite sensor
+corruption, and states explicitly that the baseline wins on clean data and
+remains competitive under geometric and masking corruptions. Narrowing the
+claim is the correct way to meet the rubric; a blanket claim of superiority
+would fail both statistically and physically.
+
+%---------------------------------------------------------------------
+\subsection{Why the Baseline Collapses under Additive Noise}
+% 0.7 page. Mechanism-level explanation, tied to Table 10 features:
+% variance, band energy and zero-crossing features are all first-order
+% functions of the noise level, whereas a convolutional encoder can learn
+% a noise-invariant shape. Mention feature-distribution shift and cite the
+% feature-shift analysis in Listing 3/5 if available.
+
+The collapse has a specific mechanism. The handcrafted features are
+monotone functions of the noise variance: level and dispersion statistics,
+band energy and zero-crossing rate all increase when white noise is added,
+regardless of the class. The decision boundaries
+learned on clean data therefore shift under the corrupted distribution,
+which is a covariate shift that a tree ensemble cannot correct after
+training. A convolutional encoder, by contrast, can learn filters whose
+response is dominated by the event shape rather than by the total energy,
+so its representation degrades more gracefully.
+
+%---------------------------------------------------------------------
+\subsection{Deployment Implications}
+% 0.6 page. Latency budget arithmetic: 50 Hz streaming leaves 20 ms per
+% window, so 1.75 ms is comfortable and 30.55 ms is not. Discuss INT8
+% size benefit and latency caveat; discuss memory.
+
+The latency budget follows from the sampling rate: at 50~Hz a new window
+arrives every 20~ms, so a per-window inference cost must stay well below
+that to leave room for feature extraction, logging and communication. On
+this measurement the 1D-CNN is comfortable and the random forest is not,
+which inverts the accuracy-first intuition: the most accurate model on
+clean data is not deployable at this window rate on this CPU.
+
+Quantization changes the picture in one dimension only~\cite{Mei2021,Ling2025}. The threefold size
+reduction is directly useful for a firmware image, while the measured
+latency penalty means that INT8 should be adopted for memory reasons, not
+for speed, on this backend.
+
+%---------------------------------------------------------------------
+\subsection{Limitations}
+% 0.7 page. Five numbered limitations. This section is graded; keep it
+% concrete and quantitative where possible.
+%  (1) semi-synthetic benchmark, events injected into ADL background;
+%  (2) window-level classification only, no streaming detection;
+%  (3) three seeds and one test split -> limited statistical power;
+%  (4) robustness differences not tested with McNemar;
+%  (5) CPU-only deployment, no MCU measurement.
+
+The experiment has five limitations that bound its conclusions.
+\begin{enumerate}
+  \item The benchmark is semi-synthetic: target events are injected into
+        real activity-of-daily-living background, so the event morphology
+        is controlled but not naturalistic.
+  \item The task is window-level classification with known segmentation;
+        a streaming detector would have to solve segmentation and
+        classification jointly.
+  \item Three seeds and a single test split limit statistical power, and
+        the McNemar analysis covers the clean condition only.
+  \item Robustness differences are reported descriptively; no paired test
+        was applied to the corrupted conditions.
+  \item Deployment was measured on a desktop CPU class device, not on a
+        microcontroller, so latency numbers should not be transferred
+        directly to a firmware budget.
+\end{enumerate}
+
+%---------------------------------------------------------------------
+\subsection{Threats to Validity}
+% 0.5 page. Three short paragraphs: internal (identical protocol?),
+% external (subject and frequency shift), construct (does accuracy proxy
+% the operational goal? false alarms matter more).
+
+Internal validity rests on the identical input pipeline: the same serialized
+splits, the same standardization statistics fitted on training only, and the
+same model-selection metric. The one asymmetry that remains is that the
+random forest receives engineered features designed with knowledge of the
+five classes, while the deep models must learn their representation; this
+asymmetry favours the baseline and therefore makes the reported deep-model
+advantage conservative.
+
+External validity is bounded by the subject-disjoint but single-dataset
+background and by the single frequency-shift axis. A device mounted on a
+different machine class would present a different background spectrum.
+
+Construct validity is the weakest link: window accuracy is not the
+operational objective, since a missed vibration event and a false alarm have
+asymmetric costs. This is why the false-alarm rate is reported, and why the
+fusion result is kept as a negative result.

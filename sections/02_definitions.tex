@@ -1,0 +1,170 @@
+%=====================================================================
+% SECTION 2: Definitions, Notation and Metrics
+% Owner:        HAN Qiuchi
+% Target:       1.5-2 pages
+% NOTE: the original course template requires a "Definitions" section with
+% three tables (acronyms, symbols, metrics). Keep the same three tables and
+% add the formal problem statement and the class definitions.
+%=====================================================================
+\section{Definitions and Notation}
+\label{sec:definitions}
+
+%---------------------------------------------------------------------
+\subsection{Acronyms and Symbols}
+% Every acronym used later appears in Table 1; every symbol in Table 2.
+Every acronym used in the report is listed in Table~\ref{tab:acronyms}, and
+every mathematical symbol is defined in Table~\ref{tab:symbols}. The two
+tables are the reference point for Sections~\ref{sec:dataset} to
+\ref{sec:results}: if a symbol appears in an equation and not in
+Table~\ref{tab:symbols}, the notation section is incomplete.
+
+\begin{table}[H]
+\caption{Acronyms used in this report.}
+\centering
+\small
+\begin{tabu} to \textwidth {lX}
+\toprule
+\emph{Acronym} & \emph{Meaning} \\
+\midrule
+ADL      & Activities of daily living \\
+CPU      & Central processing unit \\
+CNN      & Convolutional neural network \\
+DFT      & Discrete Fourier transform \\
+DL       & Deep learning \\
+FFT      & Fast Fourier transform \\
+FP32     & 32-bit floating point \\
+HAR      & Human activity recognition \\
+IID      & Independent and identically distributed (in-distribution test) \\
+IMU      & Inertial measurement unit \\
+INT8     & 8-bit integer (quantized) representation \\
+MAC      & Multiply-accumulate operation \\
+MLP      & Multi-layer perceptron \\
+PTQ      & Post-training quantization \\
+RF       & Random forest \\
+SNR      & Signal-to-noise ratio \\
+TCN      & Temporal convolutional network \\
+\bottomrule
+\end{tabu}
+\label{tab:acronyms}
+\end{table}
+
+% Table 2. Keep symbols consistent with the equations in 2.2 and Section 3.
+\begin{table}[H]
+\caption{Mathematical symbols.}
+\centering
+\small
+\begin{tabu} to \textwidth {lX}
+\toprule
+\emph{Symbol} & \emph{Definition} \\
+\midrule
+$x \in \mathbb{R}^{C \times T}$ & One input window, $C=6$ channels, $T$ samples \\
+$T$                            & Window length in samples ($T=128$) \\
+$f_s$                          & Sampling frequency (Hz) \\
+$y \in \{0,\dots,4\}$          & Window-level class label \\
+$K$                            & Number of classes ($K=5$) \\
+$\hat{p}_k(x)$                 & Predicted probability of class $k$ \\
+$\hat{y}$                      & Predicted class, $\arg\max_k \hat{p}_k(x)$ \\
+$\mathcal{D}_{\text{tr}},\mathcal{D}_{\text{va}},\mathcal{D}_{\text{te}}$ & Training, validation and test splits \\
+$\theta$                       & Vector of learnable parameters \\
+$\mathcal{L}$                   & Training loss \\
+$\alpha$                        & Vibration-class weight in the weighted cross entropy \\
+$\tau$                          & Decision threshold of the binary vibration detector \\
+$\beta$                         & Mixing weight of the probability-gated fusion \\
+$w_i$                          & Event onset time window of sample $i$ (s) \\
+$A_v, f_v$                     & Vibration amplitude (m/s$^2$) and frequency (Hz) \\
+$\sigma_n$                     & Standard deviation of additive Gaussian noise \\
+$\mathrm{SNR}$                 & Signal-to-noise ratio (dB) \\
+\bottomrule
+\end{tabu}
+\label{tab:symbols}
+\end{table}
+
+%---------------------------------------------------------------------
+\subsection{Task Definition and Class Semantics}
+\label{sec:classdef}
+% 0.5 page. Give the formal statement (Eq. 1), then Table 3 with the
+% physical definition, the discriminative cue and the confusable class.
+
+Formally, a classifier is a function
+\begin{equation}
+  g_\theta : \mathbb{R}^{C \times T} \rightarrow \Delta^{K-1},
+  \qquad
+  \hat{y}(x) = \arg\max_{k} \, g_\theta(x)_k ,
+  \label{eq:taskdef}
+\end{equation}
+where $\Delta^{K-1}$ is the probability simplex over $K$ classes. Training
+minimizes the expected loss over $\mathcal{D}_{\text{tr}}$ and the model is
+selected on $\mathcal{D}_{\text{va}}$ only, so that
+$\mathcal{D}_{\text{te}}$ remains untouched until the final evaluation.
+
+% Table 3: class semantics. Fill the "discriminative cue" column from the
+% simulator in Section 3.3 (onset shape, periodicity, amplitude).
+
+\begin{table}[H]
+\caption{Five target classes: physical definition, discriminative cue, and
+the class most easily confused with it.}
+\centering
+\small
+\begin{tabu} to \textwidth {c l X X X}
+\toprule
+\emph{ID} & \emph{Class} & \emph{Physical definition} & \emph{Discriminative cue} & \emph{Main confusable} \\
+\midrule
+0 & Static & No event; residual sensor noise and slow posture drift only & flat gravity projection, no sustained change or oscillation & slow tilt \\
+1 & Slow tilt & Monotonic change of the gravity projection over seconds, no oscillatory component & monotonic drift of the gravity vector; absence of oscillation & static \\
+2 & Sudden overturning & Single short impact followed by a persistent orientation change & sharp angular impulse followed by a stable new orientation & manual shaking \\
+3 & Manual shaking & Short burst of irregular oscillation, bounded duration & short, irregular high-band oscillation & vibration \\
+4 & Low-frequency vibration & Sustained periodic oscillation in the 0.8--2.5~Hz band & sustained sinusoid in the low-frequency band & manual shaking \\
+\bottomrule
+\end{tabu}
+\label{tab:classes}
+\end{table}
+
+%---------------------------------------------------------------------
+\subsection{Evaluation Metrics}
+\label{sec:metrics}
+% 0.7 page. Write the four metric equations, then Table 4 which must state
+% why each metric exists (not just its formula).
+
+Four metrics are reported. Window accuracy measures overall correctness but
+is dominated by the static class, so macro-F1 is reported to give each
+class equal weight. Because a missed vibration event is the costly error in
+a monitoring application, low-frequency-vibration recall and the false
+alarm rate on static windows are reported separately. For the binary
+detector, precision and recall over the vibration versus non-vibration
+partition are used.
+
+\begin{align}
+  \text{Accuracy} &= \frac{1}{N}\sum_{i=1}^{N} \mathbb{1}\left[\hat{y}_i = y_i\right],
+  \label{eq:acc}\\
+  \text{Macro-F1} &= \frac{1}{K}\sum_{k=0}^{K-1}
+     \frac{2\,P_k R_k}{P_k + R_k},
+  \label{eq:macroF1}\\
+  R_k &= \frac{TP_k}{TP_k + FN_k},
+  \qquad
+  P_k = \frac{TP_k}{TP_k + FP_k},
+  \label{eq:pr}\\
+  \text{False alarm rate} &= \frac{\#\{\hat{y}_i \neq 0 \mid y_i = 0\}}
+     {\#\{y_i = 0\}} .
+  \label{eq:far}
+\end{align}
+
+\begin{table}[H]
+\caption{Reported metrics and the question each one answers.}
+\centering
+\small
+\begin{tabu} to \textwidth {l l X}
+\toprule
+\emph{Metric} & \emph{Range} & \emph{Question it answers} \\
+\midrule
+Accuracy            & $[0,1]$ & overall correctness, dominated by the majority class \\
+Macro-F1            & $[0,1]$ & per-class balanced quality, insensitive to class frequency \\
+Vibration recall    & $[0,1]$ & are real vibration events detected at all \\
+False alarm rate    & $[0,1]$ & how often a static window is wrongly flagged \\
+Latency (mean/p95)  & ms      & is the model usable in a real-time loop \\
+Serialized size     & MB      & does the model fit an embedded memory budget \\
+\bottomrule
+\end{tabu}
+\label{tab:metrics}
+\end{table}
+
+% The bootstrap confidence-interval protocol is reported in Section~\ref{sec:stat}.

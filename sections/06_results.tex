@@ -1,0 +1,535 @@
+%=====================================================================
+% SECTION 6: Results
+% Owner:        LIN Hanwen and HAN Qiuchi (joint chapter)
+% Target:       6.5-7 pages — this is the longest body section
+% RULE: every table must be read in the text. Numbers are the final-run
+% values reported in the accompanying result CSVs.
+%=====================================================================
+\section{Results}
+\label{sec:results}
+
+This section reports the measured comparison. All models consume the same
+arrays (Section~\ref{sec:methods}); deep-model results are means $\pm$
+sample standard deviations over three seeds (42, 3407, 2026) unless stated
+otherwise; the threshold rule set and the random forest are single
+deterministic evaluations; the clean test split contains 750 windows (150
+per class); and the measured SNR of the eight corruption conditions is
+given in Table~\ref{tab:snr}. Significance is tested on the clean split
+only (Section~\ref{sec:res-significance}); comparisons under corruption
+are descriptive.
+
+%---------------------------------------------------------------------
+\subsection{Clean-Test Performance}
+\label{sec:res-clean}
+
+Table~\ref{tab:clean} reports the clean-test results. The random forest
+records the highest accuracy and macro-F1 of the entire comparison (0.937 on
+both), and the 1D-CNN is the only deep model that matches the baseline
+within seed variation (accuracy 0.931 $\pm$ 0.012, macro-F1 0.931 $\pm$
+0.012). The remaining deep models trail by 3.6--4.7 accuracy points
+(Transformer 0.901 $\pm$ 0.004, TCN 0.897 $\pm$ 0.010, CNN--TCN hybrid
+0.890 $\pm$ 0.029). The threshold rule set is far behind everything with a
+learning component (0.652), which is the expected outcome for five
+hand-tuned decisions.
+
+\begin{table}[H]
+\caption{Clean-test performance. Deep models: three-seed mean $\pm$
+standard deviation; both baselines: single deterministic evaluation.
+Static recall is the recall of the Static State class. Best value per
+column in bold.}
+\centering
+\small
+\begin{tabu} to \textwidth {l c c c c}
+\toprule
+\emph{Model} & \emph{Accuracy} & \emph{Macro-F1} & \emph{Static recall} & \emph{Vib.\ recall} \\
+\midrule
+Threshold rules & 0.652 & 0.649 & 0.813 & 0.420 \\
+Random forest   & \textbf{0.937} & \textbf{0.937} & 0.867 & \textbf{0.940} \\
+1D-CNN          & 0.931 $\pm$ 0.012 & 0.931 $\pm$ 0.012 & 0.953 $\pm$ 0.018 & 0.813 $\pm$ 0.041 \\
+TCN             & 0.897 $\pm$ 0.010 & 0.895 $\pm$ 0.011 & 0.947 $\pm$ 0.035 & 0.651 $\pm$ 0.037 \\
+CNN--TCN hybrid & 0.890 $\pm$ 0.029 & 0.885 $\pm$ 0.033 & 0.931 $\pm$ 0.015 & 0.622 $\pm$ 0.179 \\
+Transformer     & 0.901 $\pm$ 0.004 & 0.899 $\pm$ 0.004 & 0.927 $\pm$ 0.012 & 0.722 $\pm$ 0.015 \\
+\bottomrule
+\end{tabu}
+\label{tab:clean}
+\end{table}
+
+The honest reading is that on clean data the deep models do not beat the
+non-deep baseline; at best they reach parity. The value of the deep pipeline
+therefore has to be established elsewhere, and Sections~\ref{sec:res-robust}
+and~\ref{sec:res-freq} do exactly that. Within the table, the class
+structure matters more than the headline: the random forest recalls the
+low-frequency vibration class at 0.940, well above the best deep model
+(0.813 $\pm$ 0.041), while the deep models are stronger on the Static State
+class (up to 0.953 $\pm$ 0.018 against 0.867 for the forest). Since
+vibration is the operationally critical class, its recall is the number to
+watch once the sensor degrades.
+
+%---------------------------------------------------------------------
+\subsection{Robustness under Sensor Corruption}
+\label{sec:res-robust}
+
+Table~\ref{tab:robust} and Figure~\ref{fig:robust} are the central result of
+the report. Under additive Gaussian noise the random forest collapses: its
+accuracy falls from 0.937 on clean data to 0.533 at the lightest noise level
+(SNR 33.34~dB), and further to 0.244 and 0.212 at the medium (27.32~dB) and
+high (23.79~dB) levels; its macro-F1 is 0.141 and 0.090 at the two stronger
+levels and its Static State recall falls to 0.000 (only 0.027 already at the
+lightest level). Across the same range the best deep model loses at most
+about 1.9 accuracy points (0.930 / 0.932 / 0.918) and keeps its macro-F1
+between 0.919 and 0.932. This is the sense in which the deep pipeline beats
+the classic baseline: not on the clean benchmark, but under the sensor
+conditions that occur in the field.
+
+The advantage is condition-specific. Under axis rotation and sample dropout
+the random forest stays ahead (0.931 against 0.924 and 0.935 against 0.928,
+about 0.7 points each), and under bias drift the deep model is ahead by only
+5.3 points (0.908 against 0.855). The composite condition, which applies
+noise, drift, rotation and dropout together, is the most damaging for the
+baseline (0.236) while the 1D-CNN retains 0.900 $\pm$ 0.021. The correct
+conclusion is therefore that the deep pipeline buys robustness against
+additive and composite degradation, while the handcrafted-feature baseline
+remains competitive when the corruption is a geometric or temporal-masking
+operation that largely preserves the handcrafted statistics.
+
+Mechanistically, the failure mode is consistent with covariate shift in the
+handcrafted features: the mean absolute standardized feature shift relative
+to the clean set grows from 0.678$\sigma$ under light Gaussian noise to
+0.918$\sigma$ under high noise (95th percentile 3.87$\sigma$), against
+2.07$\sigma$ and 2.09$\sigma$ under rotation and dropout on the same
+percentile convention; variance-, band-energy and zero-crossing-type features
+are first-order functions of the noise level and cannot be recalibrated
+after training (see Section~\ref{sec:discussion}).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.95\textwidth]{figures/fig_robustness.png}
+  \caption{Accuracy per corruption condition for all six decision rules;
+  the random-forest curve collapses under additive and composite noise.
+  The measured SNR of each condition is given in Table~\ref{tab:snr}.}
+  \label{fig:robust}
+\end{figure}
+
+\begin{table}[H]
+\caption{Accuracy and macro-F1 of the random forest versus the best deep
+model (1D-CNN) per corruption condition; deep values are three-seed means
+$\pm$ s.d., Gap = DL $-$ RF. Condition definitions and measured SNRs
+follow Table~\ref{tab:snr}.}
+\centering
+\small
+\begin{tabu} to \textwidth {l c c c c c}
+\toprule
+\emph{Condition} & \emph{SNR (dB)} & \emph{RF acc.} & \emph{1D-CNN acc.} & \emph{Gap} & \emph{RF macro-F1} \\
+\midrule
+Clean           & $\infty$  & 0.937 & 0.931 $\pm$ 0.012 & $-0.006$ & 0.937 \\
+Gaussian low    & 33.34 & 0.533 & 0.930 $\pm$ 0.014 & $+0.397$ & 0.513 \\
+Gaussian mid    & 27.32 & 0.244 & 0.932 $\pm$ 0.007 & $+0.688$ & 0.141 \\
+Gaussian high   & 23.79 & 0.212 & 0.918 $\pm$ 0.017 & $+0.706$ & 0.090 \\
+Bias drift      & 26.40 & 0.855 & 0.908 $\pm$ 0.013 & $+0.053$ & 0.853 \\
+Axis rotation   & 15.36 & 0.931 & 0.924 $\pm$ 0.013 & $-0.007$ & 0.931 \\
+Sample dropout   & 38.48 & 0.935 & 0.928 $\pm$ 0.013 & $-0.007$ & 0.935 \\
+Composite       & 23.76 & 0.236 & 0.900 $\pm$ 0.021 & $+0.664$ & 0.130 \\
+\bottomrule
+\end{tabu}
+\label{tab:robust}
+\end{table}
+
+%---------------------------------------------------------------------
+\subsection{Per-Class Recall and Error Structure}
+\label{sec:res-perclass}
+
+Table~\ref{tab:perclass} breaks the clean-test accuracy down by class (the
+deep rows aggregate predictions from all three seeds; the random-forest row
+is a single deterministic evaluation). For the deep models the weak point is
+the vibration class (0.622--0.813), not the static classes: every model
+recalls Static State, Slow Tilt, Sudden Overturning and Short Manual Shaking
+at 0.926 or above. The random forest is the only model that keeps vibration
+recall above 0.9, but it pays for it with the lowest Static State recall of
+the comparison (0.867). The deep models rarely mistake a static window for an
+event; their misses concentrate on vibration windows: in the three-seed
+aggregate for the 1D-CNN, 14.9\% of vibration windows are predicted as
+Static State and 2.0\% as Short Manual Shaking. The vibration--shaking
+boundary confusion is present but secondary; the dominant failure is a missed
+vibration alarm rather than a crossed event boundary.
+
+\begin{table}[H]
+\caption{Per-class recall on the clean test split. Deep rows: three-seed
+aggregate; RF row: single deterministic evaluation.}
+\centering
+\small
+\begin{tabu} to \textwidth {l c c c c c}
+\toprule
+\emph{Model} & \emph{Static} & \emph{Slow tilt} & \emph{Overturning} & \emph{Shaking} & \emph{Vibration} \\
+\midrule
+Random forest   & 0.867 & 0.920 & 0.980 & 0.980 & 0.940 \\
+1D-CNN         & 0.953 & 0.956 & 0.969 & 0.964 & 0.813 \\
+TCN            & 0.947 & 0.956 & 0.967 & 0.967 & 0.651 \\
+CNN--TCN hybrid & 0.931 & 0.969 & 0.953 & 0.973 & 0.622 \\
+Transformer    & 0.927 & 0.933 & 0.958 & 0.967 & 0.722 \\
+\bottomrule
+\end{tabu}
+\label{tab:perclass}
+\end{table}
+
+%---------------------------------------------------------------------
+\subsection{Confusion Matrices}
+\label{sec:res-confusion}
+
+Figure~\ref{fig:confusion} shows the clean-test confusion matrices of the
+strongest non-deep baseline and the strongest deep model side by side --- both
+are single evaluations of their deployment checkpoints on the same
+750-window split (the forest is deterministic; the 1D-CNN uses the seed-42
+deployment checkpoint). The errors of the random forest spread over several
+off-diagonal cells: 8.7\% of Static State windows are predicted as
+low-frequency vibration, 5.3\% of vibration windows as Short Manual Shaking,
+and 4.0\% of Static State windows as shaking. The error mass of the 1D-CNN
+concentrates in a single flow: 20.0\% of vibration windows are predicted as
+Static State (seed 42; 14.9\% in the three-seed aggregate), and every other
+off-diagonal cell stays at or below 5.3\%.
+
+The deep model's errors are almost entirely missed vibration alarms
+(vibration predicted as a static class), which is exactly what the alarm
+analysis of Section~\ref{sec:res-fusion} has to face; the forest, in
+contrast, produces both missed vibrations and static-to-vibration false
+alarms. The deep model rarely confuses the three static postures with one
+another or with the transient events, consistent with the per-class recalls
+of Table~\ref{tab:perclass}.
+
+\begin{figure}[H]
+  \centering
+  \begin{subfigure}{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/fig_confusion_rf.png}
+    \caption{Random forest.}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}{0.48\textwidth}
+    \centering
+    \includegraphics[width=\linewidth]{figures/fig_confusion_cnn.png}
+    \caption{1D-CNN + spectral fusion (seed-42 checkpoint).}
+  \end{subfigure}
+  \caption{Clean-test confusion matrices on the identical 750-window test
+  split; cell annotations give counts and row-normalized proportions.}
+  \label{fig:confusion}
+\end{figure}
+
+%---------------------------------------------------------------------
+\subsection{Frequency Generalization}
+\label{sec:res-freq}
+
+The main test set injects vibration events in the 2.1--2.5~Hz band, outside
+the 0.8--1.8~Hz training band, while the IID test set returns to the training
+band; comparing the two isolates frequency extrapolation from corruption
+(Table~\ref{tab:iid}). Within the training band all four deep models improve
+to 0.937--0.965 accuracy, and the vibration recall of three of them
+approaches saturation (0.987, 0.980 and 0.993; Transformer 0.900). Under
+extrapolation the same models score 0.890--0.931 accuracy with vibration
+recall of 0.622--0.813.
+
+\begin{table}[H]
+\caption{In-distribution (IID) test (training band 0.8--1.8~Hz) versus the
+main frequency-extrapolation test (2.1--2.5~Hz). $\Delta$ = IID $-$ main;
+IID rows are single evaluations of each model's best-validation-seed
+checkpoint, main-test rows are three-seed means.}
+\centering
+\small
+\begin{tabu} to \textwidth {l c c c c c}
+\toprule
+& \multicolumn{2}{c}{\emph{IID test}} & \multicolumn{2}{c}{\emph{Main test}} & \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+\emph{Model} & \emph{Acc.} & \emph{Vib.\ recall} & \emph{Acc.} & \emph{Vib.\ recall} & $\Delta$ acc. \\
+\midrule
+1D-CNN      & 0.965 & 0.987 & 0.931 & 0.813 & $+0.034$ \\
+TCN         & 0.963 & 0.980 & 0.897 & 0.651 & $+0.065$ \\
+CNN--TCN hybrid & 0.963 & 0.993 & 0.890 & 0.622 & $+0.073$ \\
+Transformer & 0.937 & 0.900 & 0.901 & 0.722 & $+0.036$ \\
+\bottomrule
+\end{tabu}
+\label{tab:iid}
+\end{table}
+
+The loss concentrates in the vibration class: moving from the IID test to
+the main test costs the four models 17.3--37.1 points of vibration recall
+but only 3.4--7.3 points of accuracy. This matches the spectral definition
+of the class and indicates that the difficulty is frequency extrapolation
+rather than insufficient capacity --- insufficient capacity cannot explain
+the near-saturated recall inside the training band.
+
+%---------------------------------------------------------------------
+\subsection{Two-Stage Alarm Fusion}
+\label{sec:res-fusion}
+
+The fusion stage re-scores the Static-State-versus-vibration decision with a
+probability gate whose parameters ($\alpha$, $\tau$) are selected on
+validation only. On validation, every selected configuration satisfies the
+constraint of at most 10 false alarms per 1{,}000 non-vibration windows
+(8.68, 0.00, 1.74 and 1.74 per 1{,}000) with vibration recall of at least
+0.979.
+
+On the clean test split, however, evaluated under the operationally motivated
+prevalence mixture (80\% static / 7\% slow tilt / 3\% sudden overturning /
+7\% manual shaking / 3\% low-frequency vibration), every configuration
+exceeds the target by a factor of three to five (Table~\ref{tab:fusion}):
+50.7 $\pm$ 11.9, 51.6 $\pm$ 20.7, 34.0 $\pm$ 15.0 and 33.0 $\pm$ 13.3 false
+alarms per 1{,}000. Fusion does raise vibration recall substantially (for the
+1D-CNN from 0.813 to 0.956), but vibration precision collapses to
+0.374--0.457: the gate trades precision for recall far beyond the operating
+point the deployment target allows. No fusion configuration meets the alarm
+constraint, so the two-stage design is kept in the report as a negative
+result.
+
+\begin{table}[H]
+\caption{Prevalence-aware fusion evaluation on the clean test split
+(three-seed mean $\pm$ s.d., 80/7/3/7/3 mixture). $\alpha$ and $\tau$ are
+selected on validation only; the $\leq$10-per-1000 constraint is met on
+validation but failed by every configuration on test.}
+\centering
+\small
+\begin{tabu} to \textwidth {l c c c c c}
+\toprule
+\emph{Base model} & \emph{$\alpha$} & \emph{$\tau$} & \emph{Test vib.\ precision} & \emph{Test vib.\ recall} & \emph{Test FA/1000} \\
+\midrule
+1D-CNN          & 0.50 & 0.250 & 0.374 $\pm$ 0.056 & 0.956 $\pm$ 0.008 & 50.7 $\pm$ 11.9 \\
+TCN             & 0.50 & 0.275 & 0.373 $\pm$ 0.106 & 0.916 $\pm$ 0.044 & 51.6 $\pm$ 20.7 \\
+CNN--TCN hybrid & 0.55 & 0.300 & 0.457 $\pm$ 0.085 & 0.869 $\pm$ 0.067 & 34.0 $\pm$ 15.0 \\
+Transformer     & 0.40 & 0.325 & 0.455 $\pm$ 0.114 & 0.829 $\pm$ 0.051 & 33.0 $\pm$ 13.3 \\
+\bottomrule
+\end{tabu}
+\label{tab:fusion}
+\end{table}
+
+The design also doubles the deployment cost: the two-stage pipeline
+serializes to 6.03--6.97~MB and 72.80--74.90~ms per window (p95
+81.34--93.04~ms), against 0.55--1.50~MB and 1.75--3.86~ms for the raw
+single-stage models (Table~\ref{tab:deploy}). The negative result plus the
+doubled cost are two independent reasons not to deploy the fusion stage.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.9\textwidth]{figures/fig_fusion_recall.png}
+  \caption{Low-frequency-vibration recall of the four deep models across the
+  eight corruption conditions after probability-gated fusion.}
+  \label{fig:fusionrecall}
+\end{figure}
+
+%---------------------------------------------------------------------
+\subsection{Deployment Cost}
+\label{sec:res-deploy}
+
+Table~\ref{tab:deploy} reports the measured CPU deployment profile (batch
+one, single thread, 30 warm-up runs discarded, 150 timed runs). The 1D-CNN is
+the cheapest accurate model: it serializes to 0.55~MB and infers in 1.75~ms
+mean (2.59~ms p95) per window, which leaves ample headroom in the
+20~ms-per-window budget of a 50~Hz streaming loop. The Transformer
+(2.85~ms), the TCN (3.10~ms) and the CNN--TCN hybrid (3.86~ms) also remain
+within budget; the random forest does not --- 30.55~ms mean and 37.50~ms
+p95 per window, dominated by the feature computation and the traversal of 120
+trees, is infeasible for streaming inference at 50~Hz even though it is the
+most accurate model on clean data. The two-stage fusion pipeline multiplies
+the cost to 72.80--74.90~ms per window, a second independent reason to
+prefer a single-stage model for embedded use.
+
+\begin{table}[H]
+\caption{CPU deployment profile (batch one, single thread; 30 warm-up runs
+discarded, 150 timed runs). Two-stage rows are the end-to-end cascade of the
+base model and the PAIR random forest.}
+\centering
+\small
+\begin{tabu} to \textwidth {l c c c}
+\toprule
+\emph{Model} & \emph{Size (MB)} & \emph{Mean latency (ms)} & \emph{p95 latency (ms)} \\
+\midrule
+Random forest end-to-end     & 1.275 & 30.55 & 37.50 \\
+1D-CNN raw                  & 0.554 & 1.75  & 2.59 \\
+Dilated TCN raw             & 1.008 & 3.10  & 3.64 \\
+CNN--TCN hybrid raw         & 1.496 & 3.86  & 4.36 \\
+Lightweight Transformer raw & 1.363 & 2.85  & 4.48 \\
+1D-CNN two-stage            & 6.030 & 74.90 & 93.04 \\
+TCN two-stage               & 6.485 & 74.07 & 83.27 \\
+Hybrid two-stage            & 6.973 & 74.70 & 83.09 \\
+Transformer two-stage       & 6.840 & 72.80 & 81.34 \\
+\bottomrule
+\end{tabu}
+\label{tab:deploy}
+\end{table}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.98\textwidth]{figures/fig_deployment_cost.png}
+  \caption{Serialized model size (left) and single-window mean CPU latency
+  (right) for the five raw decision rules.}
+  \label{fig:deploycost}
+\end{figure}
+
+Against the cost accounting of Section~\ref{sec:complexity}, these are
+measurements, not declarations: sizes are serialized state-dict/joblib
+bytes on disk, and latencies are end-to-end per-window figures (including
+standardization and feature extraction) reported as mean and p95.
+
+%---------------------------------------------------------------------
+\subsection{INT8 Quantization}
+\label{sec:res-int8}
+
+Post-training static quantization (per-channel weights, INT8 weights and
+activations, calibrated on the training split, no quantization-aware
+fine-tuning) is applied to the two deployment checkpoints (1D-CNN and TCN).
+The serialized size falls to roughly one third: 0.554 $\to$ 0.174~MB (31.5\%)
+for the 1D-CNN and 1.008 $\to$ 0.307~MB (30.4\%) for the TCN --- the
+expected outcome of symmetric 8-bit weight quantization.
+
+Accuracy drops by 1.9 and 2.3 points on the clean split (0.923 $\to$ 0.904
+and 0.903 $\to$ 0.880) and macro-F1 by 2.2 and 2.3 points; vibration recall
+drops by 10.0 points for the 1D-CNN (0.767 $\to$ 0.667) and 4.0 points for
+the TCN (0.627 $\to$ 0.587). Averaged over the eight corruption conditions
+the accuracy loss is 2.8 points (1D-CNN) and 1.3 points (TCN), and the mean
+vibration-recall change is $-8.1$ and $+0.3$ points respectively. The
+vibration class again degrades most, consistent with the error structure of
+Section~\ref{sec:res-perclass}.
+
+Latency moves against the first-order expectation: on the same desktop CPU
+the quantized 1D-CNN is 60.6\% slower than its FP32 counterpart
+(1.53 $\to$ 2.46~ms mean) and the quantized TCN is 16.4\% slower
+(3.09 $\to$ 3.60~ms). This is a property of the CPU quantization backend
+rather than an anomaly: quantize/dequantize boundaries around each operator
+and the absence of fused integer kernels outweigh the cheaper arithmetic on
+tensors of this size. The result is reported as measured: on this hardware
+the benefit of INT8 is memory, not speed, and any latency claim for INT8 must
+be measured on the actual target.
+
+\begin{table}[H]
+\caption{FP32 versus INT8 for the two deployment checkpoints (clean test
+split, seed 42; latency per window, single thread).}
+\centering
+\small
+\begin{tabu} to \textwidth {l c c c c}
+\toprule
+& \multicolumn{2}{c}{\emph{1D-CNN}} & \multicolumn{2}{c}{\emph{TCN}} \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+\emph{Metric} & \emph{FP32} & \emph{INT8} & \emph{FP32} & \emph{INT8} \\
+\midrule
+Serialized size (MB) & 0.554 & 0.174 & 1.008 & 0.307 \\
+Mean latency (ms)    & 1.53  & 2.46  & 3.09  & 3.60 \\
+p95 latency (ms)     & 1.74  & 3.23  & 3.91  & 4.01 \\
+Accuracy (clean)     & 0.923 & 0.904 & 0.903 & 0.880 \\
+Macro-F1 (clean)     & 0.923 & 0.901 & 0.899 & 0.876 \\
+Vibration recall     & 0.767 & 0.667 & 0.627 & 0.587 \\
+\bottomrule
+\end{tabu}
+\label{tab:int8}
+\end{table}
+
+Weighing size against accuracy, the INT8 1D-CNN (0.174~MB, 0.904 accuracy,
+0.667 vibration recall) remains an acceptable trade-off if the target is a
+sub-megabyte footprint; if the operational objective is to minimize missed
+vibrations, the quantization cost ($-10$ points of vibration recall) has to be
+accounted for explicitly.
+
+%---------------------------------------------------------------------
+\subsection{Significance Tests}
+\label{sec:res-significance}
+
+Table~\ref{tab:mcnemar} reports the McNemar test of each deep model against
+the random forest on the clean test split (twelve comparisons, Holm-corrected,
+reported per seed). The 1D-CNN is not distinguishable from the baseline at
+any of the three seeds (Holm-corrected $p=0.770$ throughout; discordant pairs
+43/32, 37/28 and 28/34), so the clean-data parity of
+Section~\ref{sec:res-clean} is statistically supported rather than a
+coincidence of one seed. For the other three models every significant
+difference is in the baseline's favour (the forest is correct on more of the
+discordant windows in every significant case): the TCN differs significantly
+at seed 2026 only ($p=0.00053$), the CNN--TCN hybrid at seeds 3407 and 2026
+($p=0.00021$ and $5.2\times10^{-6}$), and the Transformer at seeds 42 and
+3407 ($p=0.0069$ and $0.022$). Where a comparison is not significant we write
+``not significant''. These tests cover the clean split only; comparisons
+under corruption remain descriptive and no significance is claimed for them.
+
+\begin{table}[H]
+\caption{McNemar test against the random forest, Holm-corrected $p$-values,
+clean test split, per seed. n.s.\ = not significant after correction; the
+corrected $p$-value is given in parentheses.}
+\centering
+\small
+\begin{tabu} to \textwidth {l c c c}
+\toprule
+\emph{Model} & \emph{Seed 42} & \emph{Seed 3407} & \emph{Seed 2026} \\
+\midrule
+1D-CNN          & n.s.\ (0.770) & n.s.\ (0.770) & n.s.\ (0.770) \\
+TCN             & n.s.\ (0.061) & n.s.\ (0.067) & 0.00053 \\
+CNN--TCN hybrid & n.s.\ (0.770) & 0.00021 & $5.2\times10^{-6}$ \\
+Transformer     & 0.0069 & 0.022 & n.s.\ (0.061) \\
+\bottomrule
+\end{tabu}
+\label{tab:mcnemar}
+\end{table}
+
+A methodological note: several cells for the TCN and the Transformer are
+significant before Holm correction but not after (0.061, 0.067, 0.061); by
+protocol only the corrected values count --- itself a symptom of the limited
+statistical power of three seeds and one test split (expanded in
+Section~\ref{sec:discussion}).
+
+%---------------------------------------------------------------------
+\subsection{Summary and Ablation}
+\label{sec:res-summary}
+
+Table~\ref{tab:summary} condenses the three evaluation axes into one view.
+The pattern is consistent: the baseline owns the clean regime (0.937) and the
+geometrically corrupted regimes (rotation 0.931, dropout 0.935); the deep
+models own the additive-noise and composite regimes (1D-CNN 0.918--0.932
+against 0.212--0.533 for the forest); and cost grows roughly with capacity,
+from 0.55~MB / 1.75~ms (1D-CNN) to 1.50~MB / 3.86~ms (hybrid), with the
+forest far outside the streaming budget at 30.55~ms.
+
+\begin{table}[H]
+\caption{Summary of the three evaluation axes --- clean accuracy / accuracy
+under medium Gaussian noise / deployment mean latency and FP32 size / INT8
+checkpoint availability.}
+\centering
+\small
+\begin{tabu} to \textwidth {l c c c c c}
+\toprule
+\emph{Model} & \emph{Clean acc.} & \emph{Gauss.-mid acc.} & \emph{Mean latency (ms)} & \emph{FP32 size} & \emph{INT8} \\
+\midrule
+Random forest   & 0.937 & 0.244 & 30.55 & 1.28~MB & --- \\
+1D-CNN          & 0.931 & 0.932 & 1.75  & 0.55~MB & yes \\
+TCN             & 0.897 & 0.895 & 3.10  & 1.01~MB & yes \\
+CNN--TCN hybrid & 0.890 & 0.887 & 3.86  & 1.50~MB & --- \\
+Transformer     & 0.901 & 0.896 & 2.85  & 1.36~MB & --- \\
+\bottomrule
+\end{tabu}
+\label{tab:summary}
+\end{table}
+
+Table~\ref{tab:ablation} answers whether the spectral branch earns its
+parameter cost: the temporal-only variants remove the branch and keep every
+other hyper-parameter unchanged (same three seeds). The evidence is
+model-dependent: for the 1D-CNN the temporal-only variant is 1.2 points above
+the full model on clean accuracy (0.943 against 0.931) and 11.1 points above
+on vibration recall (0.924 against 0.813), so the clean-set performance of
+the 1D-CNN cannot be attributed to the spectral branch; for the TCN the full
+model is 2.2 points ahead on accuracy (0.897 against 0.875) and 12.4 points
+ahead on vibration recall (0.651 against 0.527). We therefore do not claim a
+general clean-set benefit from the spectral branch; its contribution is
+bounded by this ablation.
+
+\begin{table}[H]
+\caption{Temporal-only ablation --- spectral branch removed, all other
+hyper-parameters unchanged (three-seed means, clean test split).}
+\centering
+\small
+\begin{tabu} to \textwidth {l c c c c}
+\toprule
+\emph{Model} & \emph{Full acc.} & \emph{No-spectral acc.} & \emph{Full vib.\ recall} & \emph{No-spectral vib.\ recall} \\
+\midrule
+1D-CNN & 0.931 & 0.943 & 0.813 & 0.924 \\
+TCN    & 0.897 & 0.875 & 0.651 & 0.527 \\
+\bottomrule
+\end{tabu}
+\label{tab:ablation}
+\end{table}
+
+\noindent\emph{Scope statement:} all conclusions in this section are drawn on
+a semi-synthetic, window-level benchmark with three seeds and a single test
+split; comparisons under corruption are descriptive (no paired tests); the
+deployment platform is a desktop CPU, not an MCU; and any operational claim
+requires validation on a real device (Section~\ref{sec:discussion}).

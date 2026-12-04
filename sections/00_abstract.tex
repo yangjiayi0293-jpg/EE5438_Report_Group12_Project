@@ -1,0 +1,46 @@
+%=====================================================================
+% SECTION: Abstract
+% Owner:        YANG Jiayi
+% Source:       Notebook Sec.14 (final summary) and Conclusion
+% Target:       3-4 sentences (course template requirement)
+%---------------------------------------------------------------------
+% Checklist
+%  [ ] 1 sentence: problem and task (five-class low-cost IMU event classification)
+%  [ ] 1 sentence: what was done (two non-DL baselines vs four lightweight DL
+%      models; robustness, frequency generalization, deployment, INT8)
+%  [ ] 1-2 sentences: verified headline results (copy from the final run)
+%  [ ] 1 sentence: conclusion and its boundary (controlled semi-synthetic
+%      benchmark; real target-device validation still required)
+% Rule: never claim DL beats the random forest on clean data. The DL
+% advantage is robustness under corruption.
+%=====================================================================
+\begin{abstract}
+Low-cost six-axis inertial measurement units (IMUs) are widely deployed for
+equipment condition monitoring and carrier-state warning, yet threshold-based
+and conventional machine-learning detectors separate only a few basic
+physical states and are easily confused by routine perturbations. This report
+builds a five-class window-level classification system that distinguishes
+static state, slow tilt, sudden overturning, short manual shaking, and
+persistent low-frequency vibration from 2.56-second six-channel IMU windows
+generated on a controlled semi-synthetic benchmark derived from UCI-HAR
+recordings.
+
+We compare two non-deep-learning baselines, a threshold rule set and a
+random forest with handcrafted statistical features, against four lightweight
+deep-learning architectures: a 1D-CNN with spectral fusion, a dilated temporal
+convolutional network with spectral fusion, a CNN-TCN latent hybrid, and a
+lightweight Transformer. All models are evaluated on clean and corrupted
+sensor conditions, on an in-distribution and a frequency-shifted vibration
+test, and on CPU inference cost with INT8 post-training quantization.
+
+On the clean test split the random forest is the strongest model
+(accuracy and macro-F1 both 0.937, vibration recall 0.940), and the 1D-CNN
+reaches parity at 0.931 accuracy with seed variation; under medium Gaussian
+noise the forest falls to 0.244 accuracy while the 1D-CNN retains 0.932.
+INT8 post-training quantization reduces serialized size to roughly one third,
+but on the measured desktop CPU the quantized latency does not improve and
+vibration recall degrades, so the benefit of INT8 here is memory rather than
+speed. The results support lightweight IMU event classification under
+controlled semi-synthetic conditions; evaluation on real target-device
+recordings is required before practical deployment.
+\end{abstract}

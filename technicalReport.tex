@@ -1,0 +1,83 @@
+%=====================================================================
+%  EE5438 Applied Deep Learning — Group 12
+%  Technical Report (self-contained LaTeX, final submission build)
+%
+%  Compile (Overleaf or local, two passes):
+%      pdflatex -> pdflatex
+%  References use a classic thebibliography environment, so no Biber
+%  backend is required.
+%
+%  CONTENT STRUCTURE
+%    00 abstract
+%    01 introduction        02 definitions        03 dataset
+%    04 methods             05 setup              06 results
+%    07 discussion          08 conclusion
+%    Appendix A  Individual Contributions of the Group Project (required)
+%    Appendix B  Implementation modules and code excerpts
+%    Appendix C  Reproducibility checklist and file manifest
+%=====================================================================
+\documentclass[12pt,letterpaper,oneside]{article}
+% ------------------------- Preamble ---------------------------------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{bm}
+\usepackage{booktabs}
+\usepackage{tabu}
+\usepackage{array}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{sectsty}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage{ragged2e}
+\usepackage{xcolor}
+\usepackage{listings}
+\usepackage{float}
+\usepackage{placeins}
+\usepackage[hidelinks]{hyperref}
+\providecommand{\lightlipsum}[1]{}
+% ------------------------- FILL THIS SECTION ------------------------
+\newcommand{\reportTitle}{Research on Low-cost IMU Time-series Vibration
+Event Classification Based on Lightweight Deep Learning}
+\newcommand{\reportShortTitle}{Low-cost IMU Vibration Event Classification Based on Lightweight Deep Learning}
+\newcommand{\reportAuthors}{YANG Jiayi, YAO Liyun, HAN Qiuchi,
+CHEUNG YuetLam, LIN Hanwen}
+\newcommand{\reportCourse}{EE5438 Applied Deep Learning, City University of Hong Kong}
+\newcommand{\reportDate}{\today}
+\newcommand{\reportVersions}{
+1.0 & \today & Final submission
+}
+% ---------------------------------------------------------------------
+% ------------------------- Style ------------------------------------
+\input{technicalReportStyle.tex}
+%=====================================================================
+\begin{document}
+\makeCustomTitle
+\thispagestyle{titlePage}
+\clearpage
+% ------------------------- Abstract ---------------------------------
+\input{sections/00_abstract}
+\begin{quote}\small\itshape
+Note for the PDF version: every in-text reference to a section, table,
+figure, equation or bibliography entry is hyperlinked; clicking such a
+reference jumps directly to the corresponding item in this document.
+\end{quote}
+% ------------------------- Body -------------------------------------
+\input{sections/01_introduction}
+\input{sections/02_definitions}
+\input{sections/03_dataset}
+\input{sections/04_methods}
+\input{sections/05_setup}
+\input{sections/06_results}
+\input{sections/07_discussion}
+\input{sections/08_conclusion}
+% ------------------------- References -------------------------------
+\input{sections/references}
+% ------------------------- Appendices -------------------------------
+\appendix
+\input{sections/appendixA_contributions}
+\input{sections/appendixB_code}
+\input{sections/appendixC_reproducibility}
+\end{document}

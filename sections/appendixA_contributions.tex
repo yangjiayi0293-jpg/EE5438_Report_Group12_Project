@@ -1,0 +1,178 @@
+%=====================================================================
+% APPENDIX A: Individual Contributions  (REQUIRED BY THE COURSE)
+% Division dimension: (1) experiment & code, (2) report writing,
+% (3) presentation & video. The coordinator authors the deck and
+% produces the demonstration video; every member narrates one part.
+%=====================================================================
+\section{Individual Contributions of the Group Project}
+\label{app:contrib}
+All five members contributed to the semi-synthetic benchmark design, the
+result review, the final manuscript and the demonstration video.
+Table~\ref{tab:contrib} maps the primary responsibilities across
+experiment/code, report writing, and presentation/video; each member's
+responsibilities, completed tasks and outcomes are recorded below. The
+video was scripted and produced by the coordinator, who also authored the
+presentation deck; every member appears in the video and narrates one
+assigned part.
+
+\begin{table}[!ht]
+\caption{Division of responsibilities across experiment, report, presentation and video.}
+\centering
+\scriptsize
+\begin{tabu} to \textwidth {>{\raggedright\arraybackslash}p{2.05cm} >{\raggedright\arraybackslash}p{1.55cm} X X X}
+\toprule
+\emph{Member} & \emph{Student ID} & \emph{Experiment \& Code} & \emph{Report Writing} & \emph{Presentation \& Video} \\
+\midrule
+YANG Jiayi & 61029977 &
+Background quota control and corruption-aware augmentation; INT8 PTQ and
+FP32--INT8 comparison; deck authoring and video production &
+Abstract, \S\ref{sec:intro}, \S\ref{sec:discussion},
+\S\ref{sec:conclusion}; full-text integration &
+Speaker 1 (pp.~1--5); video Part~2 \\
+YAO Liyun & 60348905 &
+Eight corruption operators with measured SNR; subject-disjoint frequency
+regimes and IID/extrapolation splits; unified configuration; baseline
+robustness results &
+\S\ref{sec:dataset}, \S\ref{sec:setup}, Appendix~C &
+Speaker 2 (pp.~6--9); video Part~4 \\
+HAN Qiuchi & 60991384 &
+Shared spectral branch; temporal-only ablation; metric definitions;
+CNN/TCN multi-corruption test extension &
+\S\ref{sec:definitions}; \S\ref{sec:results} (joint with LIN Hanwen);
+ablation, Table~\ref{tab:ablation} &
+Speaker 4 (pp.~14--16); video Part~5 \\
+CHEUNG YuetLam & 60341222 &
+Probability-gated prevalence-aware fusion; deployment cost framework;
+lightweight Transformer multi-corruption testing &
+\S\ref{sec:methods} (full chapter, 4.1--4.7) &
+Speaker 5 (pp.~17--21); video Part~1 \\
+LIN Hanwen & 60201380 &
+Hybrid CNN--TCN latent fusion; results integration; significance analysis
+(three seeds, bootstrap, McNemar + Holm) &
+\S\ref{sec:results} (joint with HAN Qiuchi); all result figures and tables &
+Speaker 3 (pp.~10--13); video Part~3 \\
+\bottomrule
+\end{tabu}
+\label{tab:contrib}
+\end{table}
+
+\subsection*{YANG Jiayi}
+\begin{itemize}\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}\footnotesize
+  \item \textbf{Responsibilities:} project coordination and draft
+        integration; consistency of notation, terminology and claims; the
+        background augmentation pipeline; the INT8 quantization
+        experiment; presentation deck and demo-video production.
+  \item \textbf{Tasks completed:} \emph{Proposal stage:} dataset
+        construction and preprocessing --- public IMU curation,
+        processing/simulation scripts, five-class dataset, documentation,
+        and label-balance statistics. \emph{Additional work:}
+        (1) background quota control with fixed standing/sitting/laying
+        quotas and sampling assertions;
+        (2) corruption-aware augmentation (jitter, linear drift, channel
+        dropout, gain), kept below test-time corruption;
+        (3) report integration: Abstract, Section~\ref{sec:intro},
+        Section~\ref{sec:discussion}, Section~\ref{sec:conclusion};
+        (4) Appendix~A summary and full-text consistency check;
+        (5) INT8 static PTQ (training-set calibration) and FP32--INT8
+        comparison, Table~\ref{tab:int8};
+        (6) deck authoring and demo-video scripting, production, editing
+        and export;
+        (7) recording of the demonstration video: narrated Part~2.
+  \item \textbf{Outcomes achieved:} regime-specific rather than global
+        claims; a controlled composition and augmentation set; a
+        quantified INT8 memory--accuracy trade-off; a unified deck and
+        finished demo video.
+\end{itemize}
+
+\subsection*{YAO Liyun}
+\begin{itemize}\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}\footnotesize
+  \item \textbf{Responsibilities:} the data pipeline from source recordings
+        to corrupted test sets; experimental configuration; reproducibility
+        documentation.
+  \item \textbf{Tasks completed:} \emph{Proposal stage:} threshold rule
+        and random forest baselines, feature engineering, train/test
+        pipeline, noise-level CSVs, baseline confusion matrices and
+        comparison charts. \emph{Additional work:}
+        (1) eight corruption operators (Gaussian low/mid/high, bias
+        drift, axial rotation, sample loss, compound) with measured SNR,
+        Table~\ref{tab:snr};
+        (2) frequency regimes and the subject-disjoint IID versus
+        extrapolation splits;
+        (3) unified configuration (three seeds, environment record) and
+        the Appendix~C reproducibility manifest;
+        (4) baseline robustness results consolidated across corruptions;
+        (5) recording of the demonstration video: narrated Part~4.
+  \item \textbf{Outcomes achieved:} a benchmark whose difficulty is
+        quantified by measured SNR; a subject-disjoint split that
+        prevents identity leakage; one common training configuration.
+\end{itemize}
+
+\subsection*{HAN Qiuchi}
+\begin{itemize}\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}\footnotesize
+  \item \textbf{Responsibilities:} the shared spectral front-end; the
+        ablation study; evaluation-metric definitions; the definitions
+        chapter.
+  \item \textbf{Tasks completed:} \emph{Proposal stage:} 1D-CNN and TCN
+        implementation and training --- commented code, unified
+        configuration, trained weights, noise test scripts, result CSVs,
+        confusion matrices, parameter/FLOPs documentation.
+        \emph{Additional work:}
+        (1) shared spectral branch (rFFT, magnitude, log compression,
+        concatenation with the temporal embedding);
+        (2) temporal-only ablation with the spectral branch removed, all
+        other hyperparameters fixed, Table~\ref{tab:ablation};
+        (3) metric definitions (accuracy, macro-F1, per-class recall,
+        false-alarm rate) and acronym/symbol tables;
+        (4) CNN/TCN test-script extension to multi-corruption conditions;
+        (5) recording of the demonstration video: narrated Part~5.
+  \item \textbf{Outcomes achieved:} a falsifiable basis for the
+        spectral-branch claim; a definitions chapter tabulating every
+        symbol and metric; two CNN-family models under one training
+        interface.
+\end{itemize}
+
+\subsection*{CHEUNG YuetLam}
+\begin{itemize}\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}\footnotesize
+  \item \textbf{Responsibilities:} the fusion experiment; the deployment
+        cost framework; Transformer condition testing; the methods chapter.
+  \item \textbf{Tasks completed:} \emph{Proposal stage:} Transformer
+        implementation and experiment --- commented code, hyperparameter
+        configuration, trained weights, metric CSV, confusion matrix,
+        parameter/FLOPs documentation. \emph{Additional work:}
+        (1) two-stage probability-gated prevalence-aware fusion (gate,
+        $\beta$/$\tau$ chosen on validation only, 80/7/3/7/3 mixed
+        evaluation), Table~\ref{tab:fusion};
+        (2) deployment cost framework (serialized size, single-thread
+        latency mean and p95), Table~\ref{tab:deploy};
+        (3) lightweight Transformer corruption testing and consolidation;
+        (4) Section~\ref{sec:methods}: pipeline, baselines,
+        architectures, feature families, fusion rule and cost definitions;
+        (5) recording of the demonstration video: narrated Part~1.
+  \item \textbf{Outcomes achieved:} a fusion result reported honestly as a
+        negative outcome against the false-alarm target; measured rather
+        than assumed deployment costs; one comparison protocol for
+        baseline and deep models.
+\end{itemize}
+
+\subsection*{LIN Hanwen}
+\begin{itemize}\setlength{\itemsep}{1pt}\setlength{\parskip}{0pt}\footnotesize
+  \item \textbf{Responsibilities:} the hybrid model; consolidation and
+        statistical analysis of results; production of all result figures.
+  \item \textbf{Tasks completed:} \emph{Proposal stage:} 1D-CNN and TCN
+        experiments --- trained weights, multi-level noise testing, result
+        CSVs, confusion matrices, comparison charts, parameter/FLOPs
+        documentation. \emph{Additional work:}
+        (1) hybrid CNN--TCN latent-fusion model implementation and
+        training;
+        (2) results integration: robustness table, per-class recall,
+        frequency-generalization comparison, side-by-side confusion
+        figures;
+        (3) significance analysis (three-seed mean $\pm$ std, 1000-bootstrap
+        intervals, McNemar with Holm correction), Table~\ref{tab:mcnemar};
+        (4) Section~\ref{sec:results} and all result figures and tables;
+        (5) recording of the demonstration video: narrated Part~3.
+  \item \textbf{Outcomes achieved:} results reported with seed variation
+        and interval estimates; a significance section stating
+        non-significance where it occurs; one consistent figure set for
+        report and presentation.
+\end{itemize}

@@ -1,0 +1,58 @@
+%=====================================================================
+% APPENDIX C: Reproducibility Checklist and File Manifest
+%=====================================================================
+\clearpage
+\section{Reproducibility Checklist and File Manifest}
+\label{app:repro}
+\small
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{0.95}
+\begin{table}[!ht]
+\caption{Exact environment and reproducibility protocol.}
+\centering
+\begin{tabu} to \textwidth {l X}
+\toprule
+\emph{Item} & \emph{Value} \\
+\midrule
+Stack / timing / seeds & Linux desktop CPU; Python 3.13, PyTorch 2.x CPU; bundled scikit-learn, NumPy, SciPy; single-thread timing; seeds 42, 3407, 2026 \\
+Reproducibility & Splits serialized once; scaler on training split only; validation macro-F1 selection; three-seed mean with spread; identical corruption seeds; single-thread latency after 30 warm-up runs \\
+\bottomrule
+\end{tabu}
+\label{tab:envfull}
+\end{table}
+
+\begin{table}[!ht]
+\caption{Mapping from reported results to the producing notebook section.}
+\centering
+\begin{tabu} to \textwidth {l l}
+\toprule
+\emph{Reported item} & \emph{Section} \\
+\midrule
+Table~\ref{tab:splits}, \ref{tab:freq}, \ref{tab:quotas} & 02, 03 \\
+Table~\ref{tab:snr} & 04 \\
+Table~\ref{tab:clean}, \ref{tab:perclass}, \ref{tab:robust}, \ref{tab:iid} & 03, 04, 06, 07 \\
+Table~\ref{tab:fusion} & 08 \\
+Table~\ref{tab:deploy}, \ref{tab:int8} & 10 \\
+Table~\ref{tab:mcnemar}, \ref{tab:ablation} & 09; 06 \\
+\bottomrule
+\end{tabu}
+\label{tab:manifest}
+\end{table}
+
+\begin{table}[!ht]
+\caption{Planned versus implemented protocol; deviations were fixed before the final evaluation.}
+\centering
+\begin{tabu} to \textwidth {l X X}
+\toprule
+\emph{Item} & \emph{Proposal} & \emph{Final implementation} \\
+\midrule
+Models        & 3 deep models & 4 deep models, one latent hybrid \\
+Optimizer     & Adam & AdamW with cosine annealing \\
+Split         & 70/15/15 random windows & subject-disjoint 21/4/5 \\
+Metrics       & accuracy, F1 & accuracy, macro-F1, recall, false-alarm rate \\
+Robustness    & Gaussian noise only & eight corruptions plus a frequency shift \\
+Deployment    & not planned & CPU latency, size, INT8 quantization \\
+\bottomrule
+\end{tabu}
+\label{tab:deviations}
+\end{table}

@@ -1,0 +1,43 @@
+%=====================================================================
+% APPENDIX B: Implementation Modules and Source Overview
+% The full experimental implementation is consolidated in a single
+% Jupyter notebook, organised into sequential functional modules. This
+% appendix lists the module map; two representative excerpts (event
+% simulator and corruption operators) appear in the main text,
+% Section~\ref{sec:dataset}.
+%=====================================================================
+\clearpage
+\section{Implementation Modules and Source Overview}
+\label{app:code}
+The whole pipeline is implemented in Python and executed from the single
+notebook \texttt{EE5438\_\allowbreak Group12\_\allowbreak IMU\_Final.ipynb}, which is
+organised into the sequential functional modules listed in
+Table~\ref{tab:codefiles}. Each module corresponds to one group of
+experiments used to produce a figure or table in the main report; the
+complete notebook, trained weights and result CSVs accompany the
+submission and are available in the project repository.
+
+\begin{table}[!ht]
+\caption{Notebook sections and the report results they support.}
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{0.95}
+\begin{tabu} to \textwidth {>{\raggedright\arraybackslash}p{3.1cm} X >{\raggedright\arraybackslash}p{2.25cm}}
+\toprule
+\emph{Notebook section} & \emph{Function} & \emph{Supports} \\
+\midrule
+Environment / reproducibility & Configuration, fixed seeds, output paths & \ref{sec:setup}, \ref{tab:hyper} \\
+UCI-HAR subject split & Source recordings; subject-disjoint partition & \ref{sec:split}, \ref{tab:splits} \\
+Event construction & Five-class signature injection; simulator & \ref{sec:simulate}, \ref{tab:freq} \\
+Standardization / corruption & Training-split scaler; eight corruptions; SNR & \ref{sec:corruption}, \ref{tab:snr} \\
+Traditional baselines & Threshold rule, features, random forest & \ref{sec:baselines}, \ref{tab:features} \\
+Deep architectures & 1D-CNN, TCN, hybrid, Transformer & \ref{sec:architectures}, \ref{tab:arch} \\
+Training / augmentation & Training loop, augmentation, three seeds & \ref{sec:objective}, \ref{tab:hyper} \\
+Gated vibration fusion & Two-stage prevalence-aware fusion & \ref{sec:fusion}, \ref{tab:fusion} \\
+Metrics / statistics & Metrics, bootstrap intervals, McNemar--Holm & \ref{sec:metrics}, \ref{sec:results} \\
+Deployment / INT8 & Latency, model size, INT8 PTQ comparison & \ref{sec:deployproto}, \ref{tab:int8} \\
+\bottomrule
+\end{tabu}
+\label{tab:codefiles}
+\end{table}
