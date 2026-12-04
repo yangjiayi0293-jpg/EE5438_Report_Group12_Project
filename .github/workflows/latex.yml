@@ -1,32 +1,31 @@
 name: Compile LaTeX Report
 on:
   push:
-    paths:
-      - '**.tex'
-      - '**.bib'
-      - 'figures/**'
-  workflow_dispatch:
+    branches: [ master ]   
+  workflow_dispatch:     
 
 jobs:
-  build:
+  build-latex:
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
     steps:
-      - name: Checkout repository
+      - name: Checkout repository (with submodules)
         uses: actions/checkout@v4
         with:
-          # 这里你需要提前在仓库 Secrets 里放一个 Fine-grained PAT
-          token: ${{ secrets.FINE_GRAINED_PAT }}
+          submodules: true   # 拉取 latexGoodPractices 子模块
+          fetch-depth: 0
 
-      - name: Setup TeX Live & Compile with latexmk
-        uses: xu-cheng/latex-action@v4
+      - name: Setup TeX Live
+        uses: teatimeguest/setup-texlive-action@v3
         with:
-          root_file: technicalReport.tex
-          compiler: latexmk
-          args: -pdf -interaction=nonstopmode -halt-on-error
+          packages: >-
+            scheme-full
 
-      - name: Upload PDF Artifact
+      - name: Compile PDF (pdfLaTeX, twice)
+        run: |
+          pdflatex -interaction=nonstopmode technicalReport.tex
+          pdflatex -interaction=nonstopmode technicalReport.tex
+
+      - name: Upload generated PDF
         uses: actions/upload-artifact@v4
         with:
           name: technicalReport-pdf
