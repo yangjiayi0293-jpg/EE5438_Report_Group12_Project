@@ -1,28 +1,32 @@
 name: Compile LaTeX Report
 on:
   push:
-    branches: [ main ]
+    paths:
+      - '**.tex'
+      - '**.bib'
+      - 'figures/**'
   workflow_dispatch:
 
 jobs:
-  build-latex:
+  build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
-      - name: Setup TeX Live
-        uses: teatimeguest/setup-texlive-action@v3
         with:
-          packages: >-
-            scheme-full
+          # 这里你需要提前在仓库 Secrets 里放一个 Fine-grained PAT
+          token: ${{ secrets.FINE_GRAINED_PAT }}
 
-      - name: Compile PDF (pdfLaTeX, twice)
-        run: |
-          pdflatex -interaction=nonstopmode technicalReport.tex
-          pdflatex -interaction=nonstopmode technicalReport.tex
+      - name: Setup TeX Live & Compile with latexmk
+        uses: xu-cheng/latex-action@v4
+        with:
+          root_file: technicalReport.tex
+          compiler: latexmk
+          args: -pdf -interaction=nonstopmode -halt-on-error
 
-      - name: Upload generated PDF
+      - name: Upload PDF Artifact
         uses: actions/upload-artifact@v4
         with:
           name: technicalReport-pdf
